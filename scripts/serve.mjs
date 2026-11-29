@@ -14,6 +14,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 http.createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    if (pathname === '/index.html') { response.writeHead(308, { Location: '/' }).end(); return; }
     if (pathname === '/_headers' || pathname === '/_redirects') { response.writeHead(404).end(); return; }
     let target = path.resolve(root, `.${pathname}`);
     if (target !== root && !target.startsWith(root + path.sep)) { response.writeHead(403).end(); return; }

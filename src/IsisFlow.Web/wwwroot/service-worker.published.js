@@ -30,6 +30,10 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     const cached = await cache.match(event.request.mode === 'navigate' ? 'index.html' : event.request);
+    // Pages canonicalizes /index.html to /. Navigation requests cannot reuse a
+    // cached redirected response, so return the verified HTML as a fresh response.
+    if (cached && event.request.mode === 'navigate')
+      return new Response(cached.body, { status: cached.status, statusText: cached.statusText, headers: cached.headers });
     return cached || fetch(event.request);
   })());
 });
