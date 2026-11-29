@@ -76,7 +76,7 @@ try {
   assert.ok(!(await page.locator('body').innerText()).includes('Paciente Fictícia de Teste'));
   results.push('Bloqueio remove dados clínicos da tela');
   await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
+    await Promise.race([navigator.serviceWorker.ready, new Promise((_, reject) => setTimeout(() => reject(new Error('Service Worker não foi instalado em 30 segundos.')), 30000))]);
     if (!navigator.serviceWorker.controller) await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
   });
   const offlineStatus = await page.evaluate(() => window.isisUi.offlineStatus());
@@ -107,3 +107,4 @@ try {
   console.error(error);
   process.exitCode = 1;
 } finally { await browser.close(); if (ownedServer && !ownedServer.killed) ownedServer.kill(); }
+

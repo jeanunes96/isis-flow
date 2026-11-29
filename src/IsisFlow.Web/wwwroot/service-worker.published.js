@@ -1,6 +1,7 @@
 self.importScripts('./service-worker-assets.js');
 const cacheName = `isis-flow-${self.assetsManifest.version}`;
-const assets = self.assetsManifest.assets.filter(asset => !/service-worker\.js$/.test(asset.url));
+// Pages consumes these configuration files instead of serving their original bytes.
+const assets = self.assetsManifest.assets.filter(asset => !/(^|\/)(service-worker\.js|_headers|_redirects)$/.test(asset.url));
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(cacheName);
   await cache.addAll(assets.map(asset => new Request(asset.url, { integrity: asset.hash, cache: 'no-cache' })));
@@ -32,3 +33,4 @@ self.addEventListener('fetch', event => {
     return cached || fetch(event.request);
   })());
 });
+

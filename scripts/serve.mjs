@@ -14,6 +14,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 http.createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    if (pathname === '/_headers' || pathname === '/_redirects') { response.writeHead(404).end(); return; }
     let target = path.resolve(root, `.${pathname}`);
     if (target !== root && !target.startsWith(root + path.sep)) { response.writeHead(403).end(); return; }
     if ((await stat(target).catch(() => null))?.isDirectory()) target = path.join(target, 'index.html');
@@ -33,3 +34,4 @@ http.createServer(async (request, response) => {
     response.end(content);
   } catch { response.writeHead(500).end('Não foi possível carregar este recurso.'); }
 }).listen(port, '127.0.0.1', () => console.log(`ISIS Flow em http://127.0.0.1:${port}`));
+
