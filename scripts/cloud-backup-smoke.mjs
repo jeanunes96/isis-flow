@@ -61,13 +61,21 @@ try {
   await call(first, 'run');
   assert.equal(uploads, 1, 'same-day scheduler must not duplicate');
   console.log('OK activation, encrypted upload and daily deduplication');
+  await first.evaluate(async () => {
+    const vault = await import('/_content/IsisFlow.Infrastructure/vault.js');
+    const receipt = await vault.get('BackupMetadata', 'cloud-receipt');
+    await vault.commit([{ store: 'BackupMetadata', id: receipt.id, value: { ...receipt, createdAt: '2020-01-01T00:00:00Z' } }]);
+  });
+  await call(first, 'run');
+  assert.equal(uploads, 2, 'older receipt triggers next daily copy');
+  console.log('OK next day triggers automatic backup');
   failUploads = true;
   const old = await call(first, 'state');
   await assert.rejects(call(first, 'run', true), /pendente/);
   assert.equal((await call(first, 'state')).lastSuccess, old.lastSuccess);
   failUploads = false;
   await call(first, 'run', true);
-  assert.equal(uploads, 2);
+  assert.equal(uploads, 3);
   console.log('OK failure preserves last confirmed receipt and retry succeeds');
   const fresh = await page();
   await fresh.getByLabel('Código de recuperação', { exact: true }).fill(key);

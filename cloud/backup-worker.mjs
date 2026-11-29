@@ -29,7 +29,7 @@ export default {
         if (!/^[a-f0-9]{64}$/.test(sha256 ?? '') || request.headers.get('Content-Type') !== 'application/octet-stream') return json({ error: 'Arquivo inválido.' }, 400);
         const id = `${new Date().toISOString().replaceAll(':', '-')}_${crypto.randomUUID()}.isisbackup`;
         const checksum = Uint8Array.from(sha256.match(/../g), value => parseInt(value, 16));
-        await env.BACKUPS.put(prefix + id, request.body, { sha256: checksum, customMetadata: { sha256 },
+        await env.BACKUPS.put(prefix + id, request.body, { sha256: checksum.buffer, customMetadata: { sha256 },
           httpMetadata: { contentType: 'application/octet-stream' } });
         // R2 verifies the supplied SHA-256 before making the object available.
         const saved = await env.BACKUPS.head(prefix + id);

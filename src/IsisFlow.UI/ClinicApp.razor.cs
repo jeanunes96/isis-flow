@@ -74,7 +74,7 @@ public partial class ClinicApp
         await JS.InvokeVoidAsync("isisUi.applyBrand", State.Profile?["accent"] ?? "");
         await State.Vault.SetIdleTimeoutAsync(ClinicPreferences.IdleMinutes(State.Profile));
         await using var cloud = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/IsisFlow.Infrastructure/cloud-backup.js");
-        await cloud.InvokeVoidAsync("run");
+        await cloud.InvokeVoidAsync("start");
         await ReadBackupMetadata();
         offlineStatus = await JS.InvokeAsync<string>("isisUi.offlineStatus");
     });

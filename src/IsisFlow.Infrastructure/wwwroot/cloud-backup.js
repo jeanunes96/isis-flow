@@ -39,7 +39,7 @@ export async function state() {
 export async function run(force = false) {
   if (running) { if (force) throw new Error('Há um backup em andamento. Aguarde a conclusão e tente novamente.'); return; }
   if (paused && !force) return;
-  if (!(await vault.status()).unlocked) return;
+  if (!(await vault.status()).unlocked) { if (force) throw new Error('Desbloqueie o cofre antes de enviar o backup.'); return; }
   const settings = await vault.get('BackupMetadata', 'cloud-settings');
   if (!settings) { if (force) throw new Error('Ative primeiro o backup diário com seu código de recuperação.'); return; }
   const receipt = await vault.get('BackupMetadata', 'cloud-receipt');
@@ -77,6 +77,7 @@ export async function downloadBackup(key, id) {
 }
 export function resume() { paused = false; }
 async function tick() { try { await run(); } catch { message = 'Backup pendente. Desbloqueie o cofre e verifique a conexão.'; } }
+export function start() { void tick(); }
 setInterval(tick, 60000);
 globalThis.addEventListener('online', tick);
 globalThis.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
