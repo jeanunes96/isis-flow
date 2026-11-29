@@ -13,11 +13,11 @@ Atualizado em 29/11/2026. Desenvolvimento em andamento. Nenhum módulo está dec
 
 ## Verificações pendentes
 
-Build Release, 72 testes .NET, 17 verificações estruturais de backup e matriz Chromium/WebKit passaram. Consulte TESTING.md. Publicação HTTPS, revisão independente, homologação física e aprovação profissional continuam pendentes. Conta Cloudflare e secrets configurados pelo usuário. Repositório privado jeanunes96/isis-flow acessível pelo MCP; publicação em preparação.
+Build Release, 72 testes .NET, 17 verificações estruturais de backup e matriz Chromium/WebKit passaram. Consulte TESTING.md. Publicação HTTPS concluída. Revisão independente, homologação física e aprovação profissional continuam pendentes. Conta Cloudflare e secrets configurados pelo usuário. Repositório privado jeanunes96/isis-flow acessível pelo MCP; publicação concluída.
 
 ## Publicação
 
-Ainda não publicada. Nenhuma URL de produção ou repositório remoto foi criado. É necessário verificar acesso autorizado a GitHub e Cloudflare após o build validado.
+Publicada em https://isis-flow.pages.dev/ pelo Cloudflare Pages Direct Upload. Repositório privado: https://github.com/jeanunes96/isis-flow. Pipeline 46318445991 aprovada em 29/11/2026, commit 589836abbd9a7f401da5b6d6c49524934baced74. Verificação HTTPS aprovada.
 
 ## Cobertura funcional da interface
 

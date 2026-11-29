@@ -73,6 +73,8 @@ public partial class ClinicApp
         await State.LoadAsync(); exists = unlocked = true;
         await JS.InvokeVoidAsync("isisUi.applyBrand", State.Profile?["accent"] ?? "");
         await State.Vault.SetIdleTimeoutAsync(ClinicPreferences.IdleMinutes(State.Profile));
+        await using var cloud = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/IsisFlow.Infrastructure/cloud-backup.js");
+        await cloud.InvokeVoidAsync("run");
         await ReadBackupMetadata();
         offlineStatus = await JS.InvokeAsync<string>("isisUi.offlineStatus");
     });
@@ -84,6 +86,7 @@ public partial class ClinicApp
         backupOverdue = !lastBackupAt.HasValue || DateTimeOffset.UtcNow - lastBackupAt.Value >= TimeSpan.FromDays(ClinicPreferences.BackupDays(State.Profile));
     }
     private async Task Lock() { await State.Vault.LockAsync(); await VaultLocked(); }
+    private async Task CloudRestored() { await VaultLocked(); exists = true; }
     [JSInvokable]
     public Task VaultLocked()
     {

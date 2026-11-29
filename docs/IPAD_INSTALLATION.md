@@ -1,6 +1,6 @@
 # Instalação e teste no iPad
 
-Este guia será utilizável após a publicação HTTPS. A URL de produção ainda está pendente.
+Produção publicada e verificada: https://isis-flow.pages.dev/. Abra este endereço no Safari do iPad.
 
 1. No Safari do iPad, abra o endereço de produção.
 2. Aguarde o carregamento e a confirmação de preparação offline.

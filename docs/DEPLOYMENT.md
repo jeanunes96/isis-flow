@@ -1,29 +1,26 @@
 # Publicação estática
 
-Produção pretendida no Cloudflare Pages gratuito, com repositório GitHub privado. Apenas arquivos de `src/IsisFlow.Web/bin/Release/net10.0/publish/wwwroot` são publicados. Sem Workers, API, banco remoto ou processamento de pacientes no servidor.
+Produção: https://isis-flow.pages.dev/
+Repositório privado: https://github.com/jeanunes96/isis-flow
+Execução validada: https://github.com/jeanunes96/isis-flow/actions/runs/46318445991
+Commit publicado: 589836abbd9a7f401da5b6d6c49524934baced74
 
-## Estado
+O GitHub Actions executa a validação completa antes de publicar. A execução de 29/11/2026 aprovou 72 testes .NET, auditorias, validação de backup e matriz Chromium/WebKit, incluindo tutoriais, offline, restauração, atualizações e fluxos clínicos. O projeto isis-flow foi criado automaticamente pelo Wrangler 4.169.1 em modo Direct Upload. A etapa HTTPS verificou página inicial, manifesto e Service Worker.
 
-Publicação ainda não executada. O conector GitHub identifica o usuário `jeanunes96`, mas não retornou repositórios acessíveis na consulta inicial. A configuração externa será feita depois da validação local e mediante acesso autenticado às contas necessárias.
+## Atualizações
 
-## Preparação
+Um push na branch main ou uma execução manual de Deploy static PWA chama o workflow reutilizável ci.yml. Somente após sucesso, o job deploy baixa o mesmo artefato testado e publica os arquivos estáticos.
 
-1. Criar repositório privado e enviar código revisado.
-2. Configurar ambiente GitHub `production`.
-3. Criar projeto Pages Direct Upload `isis-flow` ou nome disponível.
-4. Configurar secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` e variável `CLOUDFLARE_PROJECT_NAME`.
-5. O token deve permitir editar Pages somente na conta selecionada.
-6. Configurar variável `PRODUCTION_URL` com endereço HTTPS estável.
-7. Executar CI e workflow de deployment, validar manifesto, service worker e versão na URL real.
+O script scripts/deploy-pages.mjs consulta o projeto; se ausente, executa pages project create isis-flow --production-branch main. Rejeita projetos existentes com integração Git ou branch de produção diferente. Publica com pages deploy e obtém a origem de produção retornada pela Cloudflare.
 
-O diretório publicado deve excluir dados, backups e credenciais. Não mudar origem sem exportar e restaurar backup, pois IndexedDB pertence à origem.
+A pipeline usa somente CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID fornecidos por GitHub Actions Secrets. Não exige credenciais locais nem as imprime. Não exige variáveis adicionais. O token precisa permitir Pages na conta correta. Nenhum secret foi incluído nos arquivos publicados.
 
-## Custo
+A Cloudflare recebe apenas arquivos de src/IsisFlow.Web/bin/Release/net10.0/publish/wwwroot. Não há backend nem banco de pacientes no servidor. Dados permanecem no navegador de cada dispositivo; não há sincronização automática entre aparelhos.
 
-A arquitetura não exige serviços pagos. Permanência no plano gratuito depende dos limites vigentes da conta e de uso. Domínio personalizado é opcional. Não foi contratado serviço.
+## Origem e custos
 
-Documentação consultada em 29/11/2026 para [Direct Upload com CI](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/) e [limites do Pages](https://developers.cloudflare.com/pages/platform/limits/).
+Use sempre https://isis-flow.pages.dev/ no iPad. Trocar a origem cria outro espaço de armazenamento e requer backup/restauração para transportar os dados. Depois de preparar o cache, o computador e a internet não são necessários para uso diário.
 
-## Criação da conta
+A arquitetura não exige serviços pagos. Plano gratuito e franquias do GitHub Actions/Cloudflare dependem das condições da conta. Nenhum serviço pago foi contratado. Domínio personalizado é opcional.
 
-Em 29/11/2026, o usuário informou que ainda precisa criar a conta Cloudflare. Cadastro, verificação de e-mail e escolha de senha são etapas pessoais. Nenhuma publicação foi realizada. Depois do cadastro, criar Pages para arquivos estáticos e verificar a URL HTTPS antes da instalação no iPad.
+Referência: [Direct Upload com CI](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).

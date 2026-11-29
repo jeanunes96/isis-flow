@@ -1,6 +1,6 @@
-﻿# Evidências de testes — 29/11/2026
+# Evidências de testes — 29/11/2026
 
-Execução local em Windows com .NET SDK 10.0.404, Node 24.22.3 e Playwright 1.62.1. Dados exclusivamente fictícios. Workflows preparados, ainda não executados no GitHub.
+Execução local em Windows com .NET SDK 10.0.404, Node 24.22.3 e Playwright 1.62.1. Dados exclusivamente fictícios. Pipeline GitHub Actions também executada; os resultados da publicação estão registrados ao final deste documento.
 
 ## Resultados medidos
 
@@ -9,10 +9,11 @@ Execução local em Windows com .NET SDK 10.0.404, Node 24.22.3 e Playwright 1.6
 | Build/publicação Release | Aprovado; arquivos estáticos gerados |
 | xUnit Domain | 14 aprovados |
 | xUnit Application | 3 aprovados |
-| bUnit e regras dos componentes | 52 aprovados |
+| bUnit e regras dos componentes | 55 aprovados |
 | Validação estrutural de backups | 17 aprovados |
 | IndexedDB/Web Crypto reais | 14 verificações por navegador |
-| Interface, backup, restauração e offline | 8 verificações por navegador/orientação |
+| Interface, backup, restauração, ajuda e offline | 9 verificações por navegador/orientação |
+| Tour e tutoriais por tela | 3 cenários por navegador |
 | Fluxos clínicos | 7 cenários por navegador/orientação |
 | Atualização e remoção de cache | Espera formulário fechado, preserva dados e reabre após remover cache nos dois navegadores |
 | Auditorias NuGet e pnpm | Nenhuma vulnerabilidade conhecida reportada |
@@ -44,3 +45,7 @@ WebKit no Windows apresentou fallback de data para texto; corrigido com evento q
 A simulação offline Playwright/WebKit tem [limitação com Service Workers](https://github.com/microsoft/playwright/issues/42775). O teste WebKit desliga o próprio servidor e recarrega do cache. Chromium usa modo offline de rede.
 
 O teste de atualização altera somente o identificador de build numa origem isolada: exercita espera, consentimento e preservação. Não comprova deployment real. Pendentes publicação HTTPS, iPad físico, performance com volumes representativos, acessibilidade completa, aprovação clínica e revisão independente de segurança.
+
+## Execução de publicação e tutoriais
+
+A execução GitHub Actions 46318445991, de 29/11/2026, passou integralmente e publicou o commit 589836abbd9a7f401da5b6d6c49524934baced74. O total passou a 72 testes .NET (14 Domain, 3 Application, 55 componentes/regras). A matriz inclui o tour de 19 etapas, ajuda por tela, preservação de rascunhos e tutorial offline. O tutorial foi também testado na URL de produção em Chromium e WebKit. Resultados anteriores de cobertura permanecem identificados como medições locais anteriores à adição da ajuda.

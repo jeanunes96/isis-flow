@@ -2,6 +2,10 @@
 
 Gestão clínica local para ISIS VITALITÉ, executada no iPad como PWA Blazor WebAssembly .NET 10. Projeto em desenvolvimento, ainda sem liberação para dados clínicos reais.
 
+[Abrir ISIS Flow](https://isis-flow.pages.dev/) · [Instalação no iPad](docs/IPAD_INSTALLATION.md) · [Tutorial de uso](docs/USER_GUIDE.md)
+
+Tour do sistema e Como usar esta tela permanecem disponíveis dentro da aplicação, inclusive offline após preparar o cache.
+
 ## Desenvolvimento
 
 Instale .NET SDK 10 e Node.js LTS. Execute na raiz.

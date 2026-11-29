@@ -41,6 +41,18 @@ export function validateClinicalRelations(tables) {
     for (const [store, rows] of Object.entries(tables)) {
         for (const row of rows) {
             if (store === 'BackupMetadata') {
+                if (row.id === 'cloud-settings') {
+                    if (Object.keys(row).some(key => !['id', 'key'].includes(key)) || !/^[a-f0-9]{64}$/.test(row.key ?? ''))
+                        invalid(store, 'Configuração de backup online inválida.');
+                    continue;
+                }
+                if (row.id === 'cloud-receipt') {
+                    if (Object.keys(row).some(key => !['id', 'backupId', 'createdAt', 'bytes', 'sha256'].includes(key)) ||
+                        !validDate(row.createdAt) || !Number.isSafeInteger(row.bytes) || row.bytes < 100 ||
+                        !/^[a-f0-9]{64}$/.test(row.sha256 ?? '') || typeof row.backupId !== 'string' || row.backupId.length > 150)
+                        invalid(store, 'Confirmação de backup online inválida.');
+                    continue;
+                }
                 const allowed = new Set(['id', 'exportedAt', 'confirmedAt', 'previousExportedAt']);
                 if (row.id !== 'external-backup' || Object.keys(row).some(key => !allowed.has(key)) ||
                     !validDate(row.exportedAt) || !validDate(row.confirmedAt) ||

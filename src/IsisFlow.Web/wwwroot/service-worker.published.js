@@ -26,6 +26,7 @@ self.addEventListener('message', event => {
   })());
 });
 self.addEventListener('fetch', event => {
+  if (new URL(event.request.url).pathname.startsWith('/api/')) return;
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
@@ -37,4 +38,3 @@ self.addEventListener('fetch', event => {
     return cached || fetch(event.request);
   })());
 });
-

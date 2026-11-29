@@ -379,11 +379,20 @@ export async function confirmBackupSaved() {
         id: 'external-backup', exportedAt: lastExportAt, confirmedAt: new Date().toISOString(), previousExportedAt: current?.exportedAt ?? null
     } }]);
 }
+export async function confirmCloudBackup(receipt, vaultId, epoch) {
+    const session = requireUnlocked();
+    if (session.header.vaultId !== vaultId || session.header.epoch !== epoch)
+        throw error('O cofre mudou durante o envio. Confirme o backup novamente.');
+    validateClinicalRelations({ BackupMetadata: [receipt] });
+    await commit([{ store: 'BackupMetadata', id: 'cloud-receipt', value: receipt }]);
+}
 export async function storage() {
     const estimate = await navigator.storage?.estimate?.() ?? {};
     const persisted = await navigator.storage?.persisted?.() ?? false;
     const backup = activeKey ? await get('BackupMetadata', 'external-backup') : null;
-    return { usage: estimate.usage ?? 0, quota: estimate.quota ?? 0, persisted, lastExternalBackup: backup?.exportedAt ?? null };
+    const cloud = activeKey ? await get('BackupMetadata', 'cloud-receipt') : null;
+    const latest = [backup?.exportedAt, cloud?.createdAt].filter(Boolean).sort().at(-1) ?? null;
+    return { usage: estimate.usage ?? 0, quota: estimate.quota ?? 0, persisted, lastExternalBackup: latest };
 }
 export async function requestPersistentStorage() { return await navigator.storage?.persist?.() ?? false; }
 export function download(filename, content, mime) {
