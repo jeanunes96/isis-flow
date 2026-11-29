@@ -1,0 +1,15 @@
+@inject ClinicState State
+<div class="dashboard-grid">
+<section class="panel"><h2>Sem atendimento nos últimos 90 dias</h2>
+@foreach(var patient in ClinicalMetrics.InactivePatients(State, Today)){<p>@patient["name"] · @(patient["contact"] == "Sim" ? "Contato autorizado" : "Contato não autorizado")</p>}
+</section>
+<section class="panel"><h2>Aniversariantes do mês</h2>
+@foreach(var patient in State.Rows("Patients").Where(row => row["status"] != "Arquivado" && DateOnly.TryParse(row["birth"], out var birth) && birth.Month == Today.Month)){<p>@patient["name"] · @DateOnly.Parse(patient["birth"]).ToString("dd/MM")</p>}
+</section>
+<section class="panel"><h2>Retornos previstos</h2>
+@foreach(var appointment in State.Rows("Appointments").Where(row => DateOnly.TryParse(row["return"], out var date) && date >= Today && date <= Today.AddDays(30)).OrderBy(row => row["return"])){<p>@State.Name("Patients", appointment["patient"]) · @DateOnly.Parse(appointment["return"]).ToString("dd/MM/yyyy")</p>}
+</section>
+<section class="panel"><h2>Planos de tratamento pendentes</h2>
+@foreach(var plan in State.Rows("TreatmentPlans").Where(row => row["status"] != "Concluído")){<p>@State.Name("Patients", plan["patient"]) · @plan["name"]</p>}
+</section></div>
+@code { private DateOnly Today => ClinicalMetrics.SaoPauloDate(DateTimeOffset.UtcNow); }

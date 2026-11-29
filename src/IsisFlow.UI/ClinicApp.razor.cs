@@ -1,0 +1,301 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using IsisFlow.Domain;
+using IsisFlow.Infrastructure;
+using IsisFlow.UI.Services;
+using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.JSInterop;
+
+namespace IsisFlow.UI;
+
+public partial class ClinicApp
+{
+    private bool loading = true, exists, unlocked, busy, collapsed, rectifying;
+    private string password = "", confirmation = "", error = "", message = "", search = "", filter = "", special = "";
+    private string offlineStatus = "Preparação offline em andamento", lastBackup = "Ainda não registrado";
+    private ModuleSpec? active;
+    private ClinicEntry? editing, patientHistory, stockBatch, documentTemplate;
+    private string rectificationReason = "", stockReason = "", stockType = "Ajuste";
+    private bool backupOverdue = true;
+    private DateTimeOffset? lastBackupAt;
+    private decimal stockChange;
+    private string backupJson = "", backupPassword = "", backupPreview = "", restoreConfirmation = "", storageInfo = "", reportStore = "FinancialTransactions";
+    private DateTime periodFrom = new(ClinicClock.Today.Year, ClinicClock.Today.Month, 1), periodTo = ClinicClock.Today;
+    private DotNetObjectReference<ClinicApp>? reference;
+    private ClinicEntry? paymentEntry;
+    private ClinicEntry? quickPatient, contactPatient;
+    private string contactContext = "";
+    private string documentInitialPatient = "";
+    private decimal paymentAmount, paymentFee;
+    private string paymentMethod = "Pix", paymentReason = "";
+    private bool financePeriodEnabled;
+    private string financeCategory = "", financePatient = "", financeProcedure = "";
+    private string Title => active?.Title ?? special switch { "backup" => "Backup e segurança", "photos" => "Fotografias e evolução", "mapping" => "Planejamento facial", "reports" => "Relatórios", _ => "Visão geral" };
+    private IEnumerable<ClinicEntry> PeriodMoney => FilterPeriod(State.Rows("FinancialTransactions"));
+    protected override async Task OnInitializedAsync()
+    {
+        try { exists = (await State.Vault.StatusAsync()).Exists; }
+        catch { error = "Armazenamento indisponível. Verifique se o navegador permite salvar dados neste dispositivo."; }
+        loading = false;
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        reference = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("isisUi.connect", reference);
+        offlineStatus = await JS.InvokeAsync<string>("isisUi.offlineStatus");
+        StateHasChanged();
+    }
+    private async Task Run(Func<Task> action)
+    {
+        if (busy) return;
+        busy = true; error = ""; message = "";
+        try { await action(); }
+        catch (Exception exception) when (exception is JSException or DomainException or InvalidOperationException or IOException)
+        { error = exception is DomainException ? exception.Message : "Não foi possível concluir. Verifique os campos, a senha e o espaço disponível e tente novamente."; }
+        finally { busy = false; }
+    }
+    private Task PrepareOffline() => Run(async () =>
+    {
+        offlineStatus = await JS.InvokeAsync<string>("isisUi.prepareOffline");
+        message = "Acesso offline preparado. Seus dados foram preservados.";
+    });
+    private Task Unlock() => Run(async () =>
+    {
+        if (!exists)
+        {
+            if (password != confirmation) throw new DomainException("As senhas precisam ser iguais.");
+            await State.Vault.CreateAsync(password);
+        }
+        else await State.Vault.UnlockAsync(password);
+        password = confirmation = "";
+        await State.LoadAsync(); exists = unlocked = true;
+        await JS.InvokeVoidAsync("isisUi.applyBrand", State.Profile?["accent"] ?? "");
+        await State.Vault.SetIdleTimeoutAsync(ClinicPreferences.IdleMinutes(State.Profile));
+        await ReadBackupMetadata();
+        offlineStatus = await JS.InvokeAsync<string>("isisUi.offlineStatus");
+    });
+    private async Task ReadBackupMetadata()
+    {
+        var storage = await State.Vault.StorageAsync();
+        lastBackupAt = DateTimeOffset.TryParse(storage.LastExternalBackup, out var confirmed) ? confirmed : null;
+        lastBackup = lastBackupAt.HasValue ? ClinicClock.InSaoPaulo(lastBackupAt.Value).ToString("dd/MM/yyyy HH:mm") : "Ainda não registrado";
+        backupOverdue = !lastBackupAt.HasValue || DateTimeOffset.UtcNow - lastBackupAt.Value >= TimeSpan.FromDays(ClinicPreferences.BackupDays(State.Profile));
+    }
+    private async Task Lock() { await State.Vault.LockAsync(); await VaultLocked(); }
+    [JSInvokable]
+    public Task VaultLocked()
+    {
+        State.Clear(); unlocked = false; editing = patientHistory = stockBatch = documentTemplate = paymentEntry = quickPatient = contactPatient = null;
+        backupJson = backupPassword = search = filter = password = confirmation = "";
+        return InvokeAsync(StateHasChanged);
+    }
+    private void Navigate(ModuleSpec? module) { active = module; special = filter = error = message = search = ""; }
+    private async Task OpenSpecial(string page)
+    {
+        Navigate(null); special = page;
+        if (page == "backup") await Run(async () => { var storage = await State.Vault.StorageAsync(); storageInfo = $"Espaço utilizado {storage.Usage / 1048576m:N1} MB de {storage.Quota / 1048576m:N0} MB disponíveis para esta origem."; });
+    }
+    private bool Match(ClinicEntry row, string term) => term == "" || row.Fields.Values.Any(value => value.Contains(term, StringComparison.CurrentCultureIgnoreCase))
+        || State.Name("Patients", row["patient"]).Contains(term, StringComparison.CurrentCultureIgnoreCase)
+        || State.Name("Procedures", row["procedure"]).Contains(term, StringComparison.CurrentCultureIgnoreCase);
+    private bool MatchFinance(ClinicEntry row)
+    {
+        var procedure = row["procedure"] != "" ? row["procedure"] : State.Rows("Appointments").SingleOrDefault(appointment => appointment.Id == row["appointment"])?["procedure"] ?? "";
+        return (financeCategory == "" || row["category"] == financeCategory)
+            && (financePatient == "" || row["patient"] == financePatient)
+            && (financeProcedure == "" || procedure == financeProcedure)
+            && (!financePeriodEnabled || (DateTime.TryParse(row["date"], out var date) && date.Date >= periodFrom.Date && date.Date <= periodTo.Date));
+    }
+    private static string Currency(decimal amount) => amount.ToString("C2", CultureInfo.GetCultureInfo("pt-BR"));
+    private static string DisplayDate(string value) => DateTime.TryParse(value, out var date) ? date.ToString("dd/MM/yyyy HH:mm") : value;
+    private string RowName(ClinicEntry row) => row["name"] != "" ? row["name"] : row["patient"] != "" ? State.Name("Patients", row["patient"]) : "Bloqueio de horário";
+    private string RowDetails(ClinicEntry row) => row["date"] != "" ? DisplayDate(row["date"]) : row["amount"] != "" ? Currency(row.Number("amount")) : row["category"];
+    private void NewEntry()
+    {
+        if (active?.Store == "Settings" && State.Profile is not null) { Edit(State.Profile); return; }
+        editing = new(); rectifying = false; error = "";
+        foreach (var field in active!.Fields.Where(f => f.Type == "select")) editing[field.Key] = field.Options?.FirstOrDefault() ?? "";
+        editing["date"] = active.Store == "Appointments" ? ClinicClock.Now.ToString("yyyy-MM-ddTHH:mm") : ClinicClock.Today.ToString("yyyy-MM-dd");
+        editing["duration"] = "30"; editing["installments"] = "1"; editing["splitCount"] = "1"; editing["professional"] = State.Professional;
+        if (active.Store == "AnamnesisTemplates") editing["questions"] = StandardTemplates.Anamnesis()["questions"];
+    }
+    private void Edit(ClinicEntry entry) { editing = entry.Copy(); rectifying = active?.Store == "ClinicalRecords" && entry["status"] == "Finalizado"; rectificationReason = ""; error = ""; }
+    private void CloseEditor() { editing = quickPatient = null; error = ""; }
+    private Task SaveQuickPatient() => Run(async () =>
+    {
+        quickPatient!["status"] = "Ativo"; quickPatient["contact"] = "Não";
+        await State.SaveAsync("Patients", quickPatient); editing!["patient"] = quickPatient.Id; quickPatient = null; message = "Paciente cadastrado e selecionado.";
+    });
+    private void OpenContact(ClinicEntry row)
+    {
+        contactPatient = State.Rows("Patients").SingleOrDefault(patient => patient.Id == row["patient"]);
+        if (contactPatient is null) { error = "Este registro não possui paciente."; return; }
+        contactContext = active?.Store == "Appointments" ? $"Podemos confirmar seu horário em {DisplayDate(row["date"])}?" : "Podemos conversar sobre seu acompanhamento?";
+    }
+    private Task SaveEntry() => Run(async () =>
+    {
+        var row = editing!; var store = active!.Store;
+        if (store == "Appointments" && row["status"] != "Bloqueado" && (row["patient"] == "" || row["procedure"] == "")) throw new DomainException("Selecione paciente e procedimento.");
+        if (store == "FinancialTransactions" && (row.Number("paid") < 0 || row.Number("paid") > row.Number("amount") || row.Number("fee") > row.Number("paid"))) throw new DomainException("Pagamento deve estar entre zero e o valor total. Taxas não podem superar o valor pago.");
+        State.Validate(store, row);
+        if (rectifying)
+        {
+            if (string.IsNullOrWhiteSpace(rectificationReason)) throw new DomainException("Informe a justificativa da retificação.");
+            var original = State.Rows(store).Single(r => r.Id == row.Id).Copy(); original.Id = Guid.NewGuid().ToString(); original["recordId"] = row.Id; original["reason"] = rectificationReason;
+            row["patient"] = original["patient"]; row["appointment"] = original["appointment"]; row["date"] = original["date"]; row.CreatedAt = original.CreatedAt;
+            row["consumptions"] = original["consumptions"]; row["actualCost"] = original["actualCost"];
+            row["attachments"] = original["attachments"];
+            row["status"] = "Finalizado"; row.UpdatedAt = DateTimeOffset.UtcNow;
+            await State.Vault.CommitAsync([new("ClinicalRecordRevisions", original.Id, original), new(store, row.Id, row)]);
+            await State.LoadAsync();
+        }
+        else if (store is "ConsentTemplates" or "AnamnesisTemplates" && State.Rows(store).Any(template => template.Id == row.Id))
+        {
+            var previous = State.Rows(store).Single(template => template.Id == row.Id).Copy(); previous["status"] = "Versão anterior";
+            row.Id = Guid.NewGuid().ToString(); row["previousVersion"] = previous.Id; row["version"] = (Math.Max(1, previous.Number("version")) + 1).ToString(CultureInfo.InvariantCulture);
+            await State.Vault.CommitAsync([new(store, previous.Id, previous), new(store, row.Id, row)]); await State.LoadAsync();
+        }
+        else if (store == "ClinicalRecords" && row["status"] == "Finalizado")
+        {
+            var consumed = ClinicalConsumption.Read(row);
+            row["actualCost"] = ClinicalConsumption.Validate(State, consumed, DateOnly.Parse(row["date"])).ToString(CultureInfo.InvariantCulture);
+            var changes = new List<VaultMutation> { new(store, row.Id, row) };
+            foreach (var group in consumed.GroupBy(item => item.BatchId))
+            {
+                var batch = State.Rows("ProductBatches").Single(batch => batch.Id == group.Key).Copy(); batch.UpdatedAt = DateTimeOffset.UtcNow;
+                var movement = new ClinicEntry(); movement["batch"] = batch.Id; movement["quantity"] = (-group.Sum(item => item.Quantity)).ToString(CultureInfo.InvariantCulture);
+                movement["patient"] = row["patient"]; movement["clinicalRecord"] = row.Id; movement["appointment"] = row["appointment"]; movement["reason"] = "Consumo no atendimento"; movement["cost"] = batch["cost"];
+                changes.Add(new("ProductBatches", batch.Id, batch)); changes.Add(new("InventoryMovements", movement.Id, movement));
+            }
+            var appointment = State.Rows("Appointments").SingleOrDefault(a => a.Id == row["appointment"]);
+            if (appointment is not null)
+            {
+                var completed = appointment.Copy(); completed["status"] = "Concluído";
+                changes.Add(new("Appointments", completed.Id, completed));
+                if (appointment.Number("amount") > 0 && !State.Rows("FinancialTransactions").Any(f => f["appointment"] == appointment.Id))
+                {
+                    var charge = new ClinicEntry { Id = appointment.Id }; charge["appointment"] = appointment.Id; charge["patient"] = row["patient"]; charge["name"] = "Atendimento · " + State.Name("Procedures", appointment["procedure"]); charge["type"] = "Receita"; charge["amount"] = appointment["amount"]; charge["paid"] = "0"; charge["date"] = ClinicClock.Today.ToString("yyyy-MM-dd");
+                    changes.Add(new("FinancialTransactions", charge.Id, charge));
+                }
+            }
+            await State.Vault.CommitAsync(changes); await State.LoadAsync();
+        }
+        else if (store == "Quotes" && row["status"] == "Aprovado")
+        {
+            var existingPlan = State.Rows("TreatmentPlans").SingleOrDefault(plan => plan.Id == row.Id);
+            if (existingPlan is not null && existingPlan["lines"] != row["lines"] && existingPlan["completedQuantities"] != "") throw new DomainException("Este plano já possui realizações. Preserve seus procedimentos e crie outro orçamento para adicionar tratamentos.");
+            var plan = row.Copy(); plan["quoteId"] = row.Id; plan["status"] = "Pendente";
+            if (existingPlan is not null) { plan["completedQuantities"] = existingPlan["completedQuantities"]; plan["status"] = existingPlan["status"]; }
+            await State.Vault.CommitAsync([new(store, row.Id, row), new("TreatmentPlans", plan.Id, plan)]); await State.LoadAsync();
+        }
+        else if (store == "FinancialTransactions" && !State.Rows(store).Any(existing => existing.Id == row.Id))
+        {
+            var installments = FinancialInstallments.Create(row);
+            var changes = installments.Select(installment => new VaultMutation(store, installment.Id, installment)).ToList();
+            var audit = new ClinicEntry(); audit["action"] = "Parcelamento financeiro criado"; audit["recordId"] = row.Id;
+            changes.Add(new("AuditEvents", audit.Id, audit));
+            await State.Vault.CommitAsync(changes); await State.LoadAsync();
+        }
+        else await State.SaveAsync(store, row);
+        if (store == "Settings")
+        {
+            await JS.InvokeVoidAsync("isisUi.applyBrand", row["accent"]);
+            await State.Vault.SetIdleTimeoutAsync(ClinicPreferences.IdleMinutes(row));
+            await ReadBackupMetadata();
+        }
+        editing = null; message = "Registro salvo no cofre local.";
+    });
+    private void OpenPatient(ClinicEntry patient) { patientHistory = patient; search = ""; }
+    private Task ExportPatient() => Run(async () =>
+    {
+        var patient = patientHistory!;
+        var related = State.Data.ToDictionary(pair => pair.Key, pair => pair.Value.Where(row => row["patient"] == patient.Id || (pair.Key == "Patients" && row.Id == patient.Id)).ToArray());
+        if (await JS.InvokeAsync<bool>("confirm", "Exportar dados pessoais em arquivo sem criptografia para este dispositivo?")) await State.Vault.DownloadAsync("paciente.json", JsonSerializer.Serialize(related), "application/json");
+    });
+    private Task StartAppointment(ClinicEntry appointment) => Run(async () =>
+    {
+        if (appointment["status"] is not "Agendado" and not "Confirmado" and not "Em atendimento") throw new DomainException("Este agendamento não pode iniciar um novo atendimento.");
+        var existing = State.Rows("ClinicalRecords").SingleOrDefault(record => record["appointment"] == appointment.Id);
+        if (existing is not null) { Navigate(Modules.All.Single(m => m.Store == "ClinicalRecords")); Edit(existing); return; }
+        appointment = appointment.Copy(); appointment["status"] = "Em atendimento"; await State.SaveAsync("Appointments", appointment);
+        Navigate(Modules.All.Single(m => m.Store == "ClinicalRecords")); NewEntry(); editing!.Id = appointment.Id; editing["patient"] = appointment["patient"]; editing["appointment"] = appointment.Id;
+    });
+    private decimal StockBalance(string batchId) => State.Rows("InventoryMovements").Where(row => row["batch"] == batchId).Sum(row => row.Number("quantity"));
+    private void MoveStock(ClinicEntry batch) { stockBatch = batch; stockChange = 0; stockReason = ""; stockType = "Ajuste"; }
+    private Task SaveMovement() => Run(async () =>
+    {
+        var change = ClinicPreferences.StockChange(stockType, stockChange);
+        if (change + StockBalance(stockBatch!.Id) < 0 || stockReason.Trim() == "") throw new DomainException("Informe quantidade e motivo. O saldo não pode ficar negativo.");
+        var movement = new ClinicEntry(); movement["batch"] = stockBatch.Id; movement["quantity"] = change.ToString(CultureInfo.InvariantCulture); movement["reason"] = stockReason; movement["type"] = stockType;
+        // Rewriting the batch makes concurrent stock movements conflict atomically.
+        var batch = stockBatch.Copy(); batch.UpdatedAt = DateTimeOffset.UtcNow;
+        await State.Vault.CommitAsync([new("ProductBatches", batch.Id, batch), new("InventoryMovements", movement.Id, movement)]);
+        await State.LoadAsync(); stockBatch = null; message = "Movimentação registrada.";
+    });
+    private Task ToggleTheme() => JS.InvokeVoidAsync("isisUi.toggleTheme").AsTask();
+    private void OpenPayment(ClinicEntry entry) { paymentEntry = entry.Copy(); paymentAmount = paymentFee = 0; paymentReason = ""; }
+    private Task SavePayment() => Run(async () =>
+    {
+        var entry = paymentEntry!.Copy(); var paid = Money.Round(entry.Number("paid") + paymentAmount);
+        var fees = Money.Round(entry.Number("fee") + paymentFee);
+        if (paymentAmount == 0 || paid < 0 || paid > entry.Number("amount") || (paymentAmount < 0 && string.IsNullOrWhiteSpace(paymentReason))) throw new DomainException("Valor inválido. Estornos exigem justificativa e não podem superar o total pago.");
+        if (fees < 0 || fees > paid || (paymentAmount > 0 && (paymentFee < 0 || paymentFee > paymentAmount)) || (paymentAmount < 0 && (paymentFee > 0 || paymentFee < paymentAmount))) throw new DomainException("Revise as taxas. Em estornos, informe taxas devolvidas como valor negativo. O saldo de taxas deve estar entre zero e o valor pago.");
+        var payment = new ClinicEntry(); payment["transaction"] = entry.Id; payment["amount"] = Money.Round(paymentAmount).ToString(CultureInfo.InvariantCulture); payment["method"] = paymentMethod; payment["reason"] = paymentReason;
+        payment["fee"] = Money.Round(paymentFee).ToString(CultureInfo.InvariantCulture);
+        entry["fee"] = fees.ToString(CultureInfo.InvariantCulture);
+        entry["paid"] = paid.ToString(CultureInfo.InvariantCulture); entry.UpdatedAt = DateTimeOffset.UtcNow;
+        await State.Vault.CommitAsync([new("FinancialTransactions", entry.Id, entry), new("PaymentInstallments", payment.Id, payment)]);
+        await State.LoadAsync(); paymentEntry = null; message = "Movimentação financeira registrada.";
+    });
+    private Task ExportBackup() => Run(async () => { var content = await State.Vault.ExportBackupAsync(); await State.Vault.DownloadAsync($"isis-{ClinicClock.Today:yyyy-MM-dd}.isisbackup", content, "application/json"); message = "Arquivo disponibilizado. Confirme somente depois de salvá-lo fora do aplicativo."; });
+    private Task ConfirmBackup() => Run(async () => { await State.Vault.ConfirmBackupSavedAsync(); await ReadBackupMetadata(); message = "Confirmação registrada."; });
+    private Task ReadBackup(InputFileChangeEventArgs args) => Run(async () => { using var reader = new StreamReader(args.File.OpenReadStream(128 * 1024 * 1024)); backupJson = await reader.ReadToEndAsync(); backupPreview = ""; });
+    private Task PreviewBackup() => Run(async () => { var preview = await State.Vault.PreviewBackupAsync(backupJson, backupPassword); backupPreview = $"Backup de {preview.CreatedAt}. {preview.Records} registros. Versão {preview.SchemaVersion}."; });
+    private Task RestoreBackup() => Run(async () => { await State.Vault.RestoreBackupAsync(backupJson, backupPassword, restoreConfirmation); await VaultLocked(); exists = true; });
+    private void PrepareDocument(ClinicEntry template)
+    {
+        if (template["status"] != "Aprovado")
+        {
+            error = "O modelo precisa ser revisado e aprovado pela profissional.";
+            return;
+        }
+        documentTemplate = template.Copy(); documentInitialPatient = "";
+    }
+    private void AssociatedConsent(ClinicEntry appointment)
+    {
+        var procedure = State.Rows("Procedures").SingleOrDefault(row => row.Id == appointment["procedure"]);
+        var template = State.Rows("ConsentTemplates").SingleOrDefault(row => row.Id == procedure?["consent"]);
+        if (template is null) { error = "Associe um modelo de consentimento aprovado ao procedimento."; return; }
+        PrepareDocument(template); documentInitialPatient = appointment["patient"];
+    }
+    private void DocumentSaved()
+    {
+        documentTemplate = null;
+        message = "Documento assinado e histórico de respostas salvos no cofre local.";
+    }
+    private Task InstallTemplates() => Run(async () =>
+    {
+        var store = active!.Store;
+        var candidates = store == "AnamnesisTemplates" ? new[] { StandardTemplates.Anamnesis() } : StandardTemplates.Consents();
+        var changes = candidates.Where(template => !State.Rows(store).Any(existing => existing["name"] == template["name"]))
+            .Select(template => new VaultMutation(store, template.Id, template)).ToArray();
+        if (changes.Length > 0) await State.Vault.CommitAsync(changes);
+        await State.LoadAsync(); message = "Modelos adicionados como rascunhos. Revise e adapte cada modelo antes de aprovar seu uso.";
+    });
+    private IEnumerable<ClinicEntry> FilterPeriod(IEnumerable<ClinicEntry> rows) => rows.Where(row => !DateTime.TryParse(row["date"], out var date) || date.Date >= periodFrom.Date && date.Date <= periodTo.Date);
+    private Task ExportCsv() => Run(async () =>
+    {
+        var module = Modules.All.Single(m => m.Store == reportStore);
+        static string Csv(string value) => "\"" + (value.TrimStart().StartsWith('=') || value.TrimStart().StartsWith('+') || value.TrimStart().StartsWith('-') || value.TrimStart().StartsWith('@') ? "'" : "") + value.Replace("\"", "\"\"") + "\"";
+        var lines = new List<string> { string.Join(';', module.Fields.Select(f => Csv(f.Label))) };
+        lines.AddRange(FilterPeriod(State.Rows(reportStore)).Select(row => string.Join(';', module.Fields.Select(f => Csv(row[f.Key])))));
+        await State.Vault.DownloadAsync("relatorio.csv", "\uFEFF" + string.Join("\r\n", lines), "text/csv;charset=utf-8");
+    });
+    private Task PrintReport() => JS.InvokeVoidAsync("isisUi.printDocument", "Relatório", string.Join("\n\n", FilterPeriod(State.Rows(reportStore)).Select(r => string.Join("\n", r.Fields.Select(f => $"{f.Key}: {f.Value}")))), "", "").AsTask();
+    private Task PrintEntry() => JS.InvokeVoidAsync("isisUi.printDocument", active!.Title, string.Join("\n\n", active.Fields.Select(f => $"{f.Label}\n{editing![f.Key]}")), "", "").AsTask();
+    public async ValueTask DisposeAsync() { reference?.Dispose(); await State.Vault.DisposeAsync(); }
+}
+
+

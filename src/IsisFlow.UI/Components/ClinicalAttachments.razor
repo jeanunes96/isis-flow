@@ -1,0 +1,75 @@
+@using System.Text.Json
+@using IsisFlow.Domain
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+<section class="panel"><h3>Anexos do prontuário</h3>
+@if (!ReadOnly)
+{
+    <label>Adicionar PDF, JPEG ou PNG (até 12 MB por arquivo)<InputFile OnChange="Import" accept="application/pdf,image/jpeg,image/png" disabled="@(busy || invalid)" /></label>
+    <p class="muted">Os anexos serão protegidos junto com o prontuário ao salvar o registro.</p>
+}
+@foreach(var attachment in attachments)
+{
+    <div class="agenda-item"><div><strong>@attachment.Name</strong><small>@((attachment.Size / 1024m).ToString("N1")) KB · @attachment.AddedAt.ToString("dd/MM/yyyy")</small></div>
+    <button @onclick="() => Download(attachment)" disabled="@busy">Baixar anexo</button>
+    @if(!ReadOnly){<button @onclick="() => Remove(attachment)" disabled="@busy">Remover anexo</button>}</div>
+}
+@if(attachments.Count == 0){<p>Nenhum anexo neste registro.</p>}
+<p class="error" role="alert">@error</p>
+</section>
+@code {
+    [Parameter, EditorRequired] public ClinicEntry Entry { get; set; } = default!;
+    [Parameter] public bool ReadOnly { get; set; }
+    private ClinicEntry? loaded;
+    private List<ClinicalAttachment> attachments = [];
+    private bool busy, invalid;
+    private string error = "";
+    private IJSObjectReference? module;
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(loaded, Entry)) return;
+        loaded = Entry; error = ""; invalid = false;
+        try { attachments = ClinicalAttachmentData.Read(Entry); }
+        catch (DomainException exception) { error = exception.Message; attachments = []; invalid = true; }
+    }
+    private async Task Import(InputFileChangeEventArgs args)
+    {
+        if (ReadOnly || busy || invalid) return;
+        busy = true; error = "";
+        try
+        {
+            using var memory = new MemoryStream();
+            await args.File.OpenReadStream(ClinicalAttachmentData.MaximumBytes).CopyToAsync(memory);
+            var attachment = ClinicalAttachmentData.Create(args.File.Name, args.File.ContentType, memory.ToArray());
+            attachments.Add(attachment); Entry["attachments"] = JsonSerializer.Serialize(attachments);
+        }
+        catch (DomainException exception) { error = exception.Message; }
+        catch (IOException) { error = "Não foi possível ler o arquivo. O limite é de 12 MB por anexo."; }
+        finally { busy = false; }
+    }
+    private async Task Download(ClinicalAttachment attachment)
+    {
+        if (busy) return;
+        busy = true; error = "";
+        try
+        {
+            var bytes = ClinicalAttachmentData.Verify(attachment);
+            if (!await JS.InvokeAsync<bool>("confirm", "Baixar este anexo sem criptografia para o dispositivo?")) return;
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/IsisFlow.UI/attachments.js");
+            await module.InvokeVoidAsync("download", attachment.Name, attachment.Mime, bytes);
+        }
+        catch (DomainException exception) { error = exception.Message; }
+        catch (JSException) { error = "Não foi possível baixar o anexo. Tente novamente."; }
+        finally { busy = false; }
+    }
+    private async Task Remove(ClinicalAttachment attachment)
+    {
+        if (ReadOnly || busy || !await JS.InvokeAsync<bool>("confirm", "Remover este anexo do rascunho?")) return;
+        attachments.Remove(attachment); Entry["attachments"] = JsonSerializer.Serialize(attachments);
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null)
+            try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+}

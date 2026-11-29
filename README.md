@@ -28,4 +28,3 @@ No ambiente desta sessão, o SDK está em `.tools/dotnet/dotnet.exe`. Defina `DO
 - [Backup e restauração](docs/BACKUP_RESTORE.md)
 
 Nenhum dado de paciente deve ser incluído no repositório, nos testes ou nos artefatos publicados. Os testes utilizam dados fictícios.
-

@@ -1,0 +1,28 @@
+@inject ClinicState State
+<section class="panel"><div class="section-heading"><div class="actions"><button @onclick="Previous" aria-label="Período anterior">Anterior</button><button @onclick="() => selectedDate=ClinicClock.Today">Hoje</button><button @onclick="Next" aria-label="Próximo período">Próximo</button></div><label class="calendar-view">Visualização<select @bind="view"><option>Diária</option><option>Semanal</option><option>Mensal</option><option>Lista</option></select></label><label>Data<input type="date" @bind:event="onisischange" @bind="selectedDate" /></label></div>
+<div class="calendar @(view=="Mensal" ? "month" : "")">
+@foreach(var date in Dates)
+{
+    <section class="calendar-day"><h3>@date.ToString("ddd, dd/MM")</h3>@foreach(var row in State.Rows("Appointments").Where(r=>DateTime.TryParse(r["date"],out var start)&&start.Date==date.Date).OrderBy(r=>r["date"]))
+    {<button class="calendar-appointment" @onclick="() => Selected.InvokeAsync(row)"><time>@DateTime.Parse(row["date"]).ToString("HH:mm")</time><strong>@(row["status"]=="Bloqueado" ? "Horário bloqueado" : State.Name("Patients",row["patient"]))</strong><small>@State.Name("Procedures",row["procedure"])</small><span>@row["status"]</span></button>}
+    </section>
+}
+</div></section>
+@code {
+    [Parameter] public EventCallback<ClinicEntry> Selected { get; set; }
+    private string view="Semanal";
+    private DateTime selectedDate=ClinicClock.Today;
+    private IEnumerable<DateTime> Dates
+    {
+        get
+        {
+            if(view=="Diária") return [selectedDate.Date];
+            if(view=="Mensal") { var first=new DateTime(selectedDate.Year,selectedDate.Month,1); return Enumerable.Range(0,DateTime.DaysInMonth(first.Year,first.Month)).Select(day => first.AddDays(day)); }
+            var monday=selectedDate.Date.AddDays(-((7+(int)selectedDate.DayOfWeek-1)%7));
+            return Enumerable.Range(0,view=="Lista" ? 30 : 7).Select(day => monday.AddDays(day));
+        }
+    }
+    private void Previous() => selectedDate=view=="Mensal" ? selectedDate.AddMonths(-1) : selectedDate.AddDays(view=="Diária" ? -1 : -7);
+    private void Next() => selectedDate=view=="Mensal" ? selectedDate.AddMonths(1) : selectedDate.AddDays(view=="Diária" ? 1 : 7);
+}
+

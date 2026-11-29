@@ -1,0 +1,20 @@
+@using System.Text.Json
+@inject ClinicState State
+<section class="panel"><h3>Consumo de produtos por lote</h3><p class="muted">A saída de estoque é registrada junto à finalização do atendimento.</p>
+@foreach(var line in lines)
+{
+    <div class="form-grid"><label>Lote<select disabled="@ReadOnly" value="@line.BatchId" @onchange="e=>UpdateBatch(line,e.Value?.ToString() ?? string.Empty)"><option value="">Selecionar lote</option>@foreach(var batch in State.Rows("ProductBatches")){<option value="@batch.Id">@State.Name("Products",batch["product"]) · @batch["name"] · validade @batch["expires"]</option>}</select></label><label>Quantidade<input disabled="@ReadOnly" type="number" step="any" min="0.001" @bind="line.Quantity" @bind:after="Changed" /></label></div>
+    @if(!ReadOnly){<button @onclick="()=>Remove(line)">Remover produto</button>}
+}
+@if(!ReadOnly){<button @onclick="Add">Adicionar produto utilizado</button>}
+</section>
+@code {
+    [Parameter,EditorRequired] public ClinicEntry Entry {get;set;}=default!;
+    [Parameter] public bool ReadOnly {get;set;}
+    private List<ConsumableLine> lines=[];
+    protected override void OnInitialized()=>lines=ClinicalConsumption.Read(Entry);
+    private void Changed()=>Entry["consumptions"]=JsonSerializer.Serialize(lines);
+    private void Add(){lines.Add(new());Changed();}
+    private void Remove(ConsumableLine line){lines.Remove(line);Changed();}
+    private void UpdateBatch(ConsumableLine line,string id){line.BatchId=id;Changed();}
+}

@@ -1,0 +1,76 @@
+# Estado da implementação
+
+Atualizado em 29/11/2026. Desenvolvimento em andamento. Nenhum módulo está declarado pronto para uso clínico.
+
+## Evidências
+
+- Requisitos originais preservados em REQUIREMENTS.md.
+- Acesso autenticado à referência realizado. Agenda, pacientes e documentos inspecionados pela interface.
+- Workspace inicialmente vazio.
+- SDK .NET 10.0.404 instalado localmente em .tools/dotnet.
+- Solution criada com Domain, Application, Infrastructure, UI, Web e projetos de testes.
+- Implementação integrada com persistência criptografada e regressões locais executadas.
+
+## Verificações pendentes
+
+Build Release, 72 testes .NET, 17 verificações estruturais de backup e matriz Chromium/WebKit passaram. Consulte TESTING.md. Publicação HTTPS, revisão independente, homologação física e aprovação profissional continuam pendentes. Conta Cloudflare e secrets configurados pelo usuário. Repositório privado jeanunes96/isis-flow acessível pelo MCP; publicação em preparação.
+
+## Publicação
+
+Ainda não publicada. Nenhuma URL de produção ou repositório remoto foi criado. É necessário verificar acesso autorizado a GitHub e Cloudflare após o build validado.
+
+## Cobertura funcional da interface
+
+Levantamento do código em 29/11/2026. Esta tabela descreve implementação integrada. A aprovação de cada módulo depende também das evidências de teste registradas pela execução principal.
+
+| Área | Implementado na interface | Lacunas perante os requisitos completos |
+| --- | --- | --- |
+| Fundação | Blazor WebAssembly standalone, interface pt-BR tablet-first, navegação recolhível, tema claro/escuro, pesquisa global, estados vazios, mensagens e formulários | Componentes próprios usados em lugar do MudBlazor, que era preferência. Revisão completa de acessibilidade e testes de toque em iPad físico pendentes |
+| Cofre | Criação/desbloqueio, bloqueio manual e evento de bloqueio automático que limpa modelos em memória, snapshot atômico de stores | Validação física do comportamento após suspensão e encerramento do Safari pendente |
+| Pacientes | Dados cadastrais, CPF, pesquisa, arquivamento, histórico por categoria, exportação local explícita | Alerta de possível duplicidade por nome/telefone implementado. Foto do perfil fica no módulo de fotografias, sem avatar cadastral próprio |
+| Agenda | Visões diária/semanal/mensal/lista, bloqueios, conflito de horários, edição/reagendamento, paciente rápido, iniciar/retomar atendimento, mensagem manual WhatsApp | Filtros avançados por procedimento/status e ajustes visuais finos da grade ainda incompletos |
+| Prontuário | Avaliação, evolução, orientações, retornos, finalização, retificação com preservação da identidade e versão anterior, consumo por lote e custo real, finalização atômica com agenda e receita prevista | Anexos PDF/JPEG/PNG com hash e limites implementados, preservados nas retificações. Histórico de retificações exibe evolução anterior e motivo, sem comparação completa campo a campo |
+| Anamnese | Modelo inicial abrangente, editor por linhas, perguntas sim/não com detalhes condicionais, respostas estruturadas, versão do modelo, duas assinaturas e documento final | Editor visual de tipos complexos de perguntas e modo dedicado de entrega do iPad ao paciente ainda incompletos. Modelos exigem revisão profissional |
+| Documentos | Dez modelos originais de rascunho, variáveis resolvidas antes da assinatura, paciente/profissional, versão histórica do modelo, payload canônico imutável e SHA-256, PDF criptografado no cofre | Validação clínica/jurídica dos modelos pendente. Interface de compartilhamento nativo do iPad exige teste físico. Não usa certificação digital |
+| Planejamento facial | Componente dedicado para pontos/desenho, vistas originais, cores, notas, unidades, histórico, desfazer/refazer, associação e exportação | Teste Apple Pencil e validação física de coordenadas e pressão pendentes |
+| Fotografias | Componente dedicado com importação/câmera, paciente/atendimento, classificação, data, observação, compressão, comparação e zoom, armazenamento criptografado | Câmera, compartilhamento e limites de memória no iPad físico pendentes |
+| Procedimentos | Catálogo com preço, duração, custo, descrição, produtos, orientações e situação | Modelo de consentimento aprovado associado ao procedimento e acessível pela agenda; validação física do fluxo pendente |
+| Orçamentos/planos | Itens múltiplos com quantidades/preço, desconto e parcelas calculadas, validação, PDF, conversão atômica em plano, quantidade realizada por item | Realizações de plano ainda são registradas manualmente, sem vínculo automático com sessões clínicas |
+| Financeiro | Receitas/despesas previstas, pagamentos parciais, estornos justificados, taxas e devoluções de taxas, histórico imutável de movimentos, totais decimais, receita gerada uma vez pela finalização | Parcelamentos mensais criam contas individuais atomicamente com divisão exata de centavos e vencimentos próprios. PaymentInstallments armazena eventos de pagamento. Filtros combinados por vencimento/categoria/paciente/procedimento implementados. Relatórios de margem por procedimento precisam conferência final |
+| Estoque | Produtos/lotes, entradas e saídas assinadas, justificativa, saldo protegido por concorrência, validade, mínimo e consumo clínico com custo | Fornecedores possuem cadastro separado e relação opcional nos produtos, preservando referências textuais antigas. Tipos explícitos Entrada/Saída/Ajuste/Perda implementados; relatório analítico de movimentações requer ampliação |
+| CRM | Inativos há 90 dias, aniversariantes, retornos, planos pendentes, tarefas, WhatsApp manual com autorização e registro explícito do contato | Template de WhatsApp persistente implementado; automação de tarefas de retorno ainda não implementada |
+| Dashboard | Indicadores e alertas calculados por componentes dedicados com dados locais e filtros de período | Conferência completa de todos os indicadores com cenários de regressão e refinamento de gráficos pendentes |
+| Relatórios | Exportação CSV protegida contra fórmulas e PDF local com período | Dez relatórios implementados: faturamento, despesas, lucro estimado, atendimentos, procedimentos, pacientes, contas a receber, estoque, produtos utilizados e margem. Cálculos e CSV cobertos por testes; conferência profissional pendente |
+| Configurações | Clínica, profissional, registro, contato, endereço, horários textuais, privacidade e tema | Logotipo e cor principal personalizados implementados, com verificação de contraste. Horários estruturados por dia, bloqueio de 1 a 60 minutos e alerta de backup de 1 a 365 dias implementados |
+| Backup/offline | Exportação criptografada, confirmação de arquivo externo, preview e restauração, indicação offline, atualização mediante ação explícita | Backup, restauração e atualização testados nos dois navegadores; atualização espera formulário fechado. Reparo explícito do cache implementado. Homologação física pendente |
+
+### Regras de consistência implementadas na UI
+
+- Snapshot atômico das stores e versões antes de carregar os modelos.
+- Guardas compartilhadas para duplicidade de CPF e conflitos de agenda entre abas.
+- Cadastro rápido da agenda utiliza as mesmas validações e persistência de pacientes.
+- Registro iniciado pela agenda utiliza identificador estável para impedir duplicação do atendimento.
+- Finalização grava prontuário, consumo por lote, agenda e receita prevista na mesma transação.
+- Retificação preserva paciente, data, agendamento e consumo original, mantendo uma cópia da versão anterior.
+- Pagamento e estorno atualizam o agregado e o evento financeiro na mesma transação.
+- Documento assinado armazena conteúdo canônico, duas assinaturas, versão do modelo, PDF e hashes. Anamnese também grava respostas estruturadas na mesma transação.
+- Conversão de orçamento aprovado e criação/atualização do plano ocorrem na mesma transação.
+
+### Testes adicionados pela implementação da UI
+
+Testes de componentes e regras abrangem vinculação dos formulários, escape de conteúdo, proteção dos agregados financeiros, seleção na agenda, CPF/data de nascimento, cálculo de orçamento, preenchimento de variáveis, perguntas condicionais e consumo agregado de lotes. Os resultados reais da execução central devem ser consultados em TESTING.md e nos relatórios em TestResults.
+
+### Incrementos finais de interface
+
+- Financeiro gera de 1 a 120 parcelas mensais com vencimentos individuais, divisão exata de centavos e transação atômica.
+- Fornecedores têm cadastro próprio e relação opcional nos produtos.
+- Procedimento referencia modelo de consentimento aprovado e a agenda abre o documento com paciente selecionado.
+- Configurações aceitam logotipo local e cor principal com contraste mínimo de 4,5 para texto branco.
+- Testes adicionais cobrem parcelamento, fim de mês e contraste de cores.
+
+
+
+
+## Ajuda permanente
+
+Tour interativo de 19 etapas, instruções específicas para todas as áreas e ajuda em formulários, histórico e assinaturas. Três testes de componentes e três cenários de navegador por engine passaram, incluindo reinício e preservação de rascunhos. Conteúdo local disponível offline após preparação do cache.

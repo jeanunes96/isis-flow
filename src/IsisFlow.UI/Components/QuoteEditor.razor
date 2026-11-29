@@ -1,0 +1,78 @@
+@using System.Text.Json
+@using IsisFlow.Domain
+@inject ClinicState State
+
+<div class="form-grid">
+    <label>Paciente *<select @bind='Entry["patient"]'><option value="">Selecionar</option>@foreach (var patient in State.Rows("Patients").Where(p => p["status"] != "Arquivado")){<option value="@patient.Id">@patient["name"]</option>}</select></label>
+    <label>Título *<input @bind='Entry["name"]' /></label>
+    <label>Validade *<input type="date" value='@Entry["validUntil"]' @onisischange='e => Entry["validUntil"] = e.Value?.ToString() ?? ""' /></label>
+    <label>Situação<select @bind='Entry["status"]'><option>Rascunho</option><option>Enviado</option><option>Aprovado</option><option>Recusado</option></select></label>
+</div>
+<h3>Procedimentos</h3>
+<div class="actions">
+    <label>Adicionar do catálogo<select @bind="selectedProcedure"><option value="">Selecionar procedimento</option>@foreach(var procedure in State.Rows("Procedures").Where(p => p["status"] != "Inativo")){<option value="@procedure.Id">@procedure["name"]</option>}</select></label>
+    <button type="button" @onclick="AddLine" disabled="@(selectedProcedure == "")">Adicionar procedimento</button>
+</div>
+@foreach (var line in lines)
+{
+    <div class="form-grid" @key="line">
+        <label>Procedimento<input @bind="line.Name" @bind:after="Update" /></label>
+        <label>Quantidade<input type="number" min="1" max="1000" @bind="line.Quantity" @bind:after="Update" /></label>
+        <label>Preço unitário<input type="number" min="0" step="0.01" @bind="line.UnitPrice" @bind:after="Update" /></label>
+        <div><p>@Format(line.Quantity * line.UnitPrice)</p><button type="button" @onclick="() => Remove(line)">Remover item</button></div>
+    </div>
+}
+<div class="form-grid">
+    <label>Desconto no orçamento<input type="number" min="0" step="0.01" @bind="discount" @bind:after="Update" /></label>
+    <label>Parcelas<input type="number" min="1" max="120" @bind="installments" @bind:after="Update" /></label>
+    <label class="wide">Condições de pagamento<textarea @bind='Entry["conditions"]'></textarea></label>
+    <label class="wide">Observações<textarea @bind='Entry["notes"]'></textarea></label>
+</div>
+<p class="error" role="alert">@validation</p>
+@if (validation == "" && lines.Count > 0)
+{
+    <p>Valor bruto <strong>@Format(Entry.Number("amount"))</strong> · Total <strong>@Format(Entry.Number("total"))</strong></p>
+    <p>@string.Join(" · ", Money.Split(Entry.Number("total"), installments).Select((value, index) => $"{index + 1}ª {Format(value)}"))</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public ClinicEntry Entry { get; set; } = default!;
+    private ClinicEntry? loaded;
+    private List<QuoteLine> lines = [];
+    private string selectedProcedure = "";
+    private decimal discount;
+    private int installments = 1;
+    private string validation = "";
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(loaded, Entry)) return;
+        loaded = Entry;
+        lines = QuoteCalculation.Read(Entry);
+        discount = Entry.Number("discount");
+        installments = int.TryParse(Entry["installments"], out var count) && count > 0 ? count : 1;
+        if (Entry["status"] == "") Entry["status"] = "Rascunho";
+        Update();
+    }
+
+    private void AddLine()
+    {
+        var procedure = State.Rows("Procedures").Single(row => row.Id == selectedProcedure);
+        lines.Add(new QuoteLine { ProcedureId = procedure.Id, Name = procedure["name"], UnitPrice = procedure.Number("price") });
+        selectedProcedure = "";
+        Update();
+    }
+
+    private void Remove(QuoteLine line) { lines.Remove(line); Update(); }
+
+    private void Update()
+    {
+        Entry["lines"] = JsonSerializer.Serialize(lines);
+        Entry["discount"] = discount.ToString(CultureInfo.InvariantCulture);
+        Entry["installments"] = installments.ToString(CultureInfo.InvariantCulture);
+        try { QuoteCalculation.ValidateAndApply(Entry); validation = ""; }
+        catch (DomainException exception) { validation = exception.Message; }
+    }
+
+    private static string Format(decimal value) => value.ToString("C", CultureInfo.GetCultureInfo("pt-BR"));
+}

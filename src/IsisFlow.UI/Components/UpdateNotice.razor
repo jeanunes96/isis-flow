@@ -1,0 +1,52 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (available)
+{
+    <div class="notice" role="status">
+        <div><strong>Uma atualização está disponível.</strong><p>@(Busy ? "Conclua ou feche o formulário antes de atualizar." : "Confira seu backup externo antes de aplicar a atualização. O aplicativo será reaberto.")</p></div>
+        <button disabled="@Busy" @onclick="Apply">Atualizar aplicativo</button>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Busy { get; set; }
+    private readonly CancellationTokenSource cancellation = new();
+    private Task? monitor;
+    private bool available;
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) monitor = Monitor();
+        return Task.CompletedTask;
+    }
+
+    private async Task Monitor()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        try
+        {
+            do
+            {
+                var waiting = await JS.InvokeAsync<bool>("isisUpdates.status", cancellation.Token);
+                if (waiting != available) { available = waiting; await InvokeAsync(StateHasChanged); }
+            } while (await timer.WaitForNextTickAsync(cancellation.Token));
+        }
+        catch (OperationCanceledException) { }
+        catch (JSDisconnectedException) { }
+    }
+
+    private async Task Apply()
+    {
+        if (Busy) return;
+        if (await JS.InvokeAsync<bool>("confirm", "Seu trabalho está salvo e o backup está em dia? Aplicar a atualização agora?"))
+            await JS.InvokeVoidAsync("isisUpdates.apply");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        cancellation.Cancel();
+        if (monitor is not null) await monitor;
+        cancellation.Dispose();
+    }
+}

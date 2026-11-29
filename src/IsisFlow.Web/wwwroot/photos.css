@@ -1,0 +1,5 @@
+.photo-comparison { position: relative; max-width: 52rem; margin: 1rem auto; }
+.photo-comparison img { width: 100%; display: block; }
+.photo-comparison .photo-overlay { position: absolute; inset: 0; height: 100%; object-fit: contain; }
+.photo-open { padding: 0; border: 0; background: transparent; width: 100%; cursor: zoom-in; }
+.photo-zoom { max-height: 65vh; overflow: auto; }

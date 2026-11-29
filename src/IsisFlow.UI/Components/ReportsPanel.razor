@@ -1,0 +1,39 @@
+@using IsisFlow.Domain
+@inject ClinicState State
+@inject IJSRuntime JS
+<section class="panel">
+<h2>Relatórios da clínica</h2>
+<div class="form-grid"><label>Relatório<select @bind="type">@foreach(var item in ReportData.Types){<option value="@item.Key">@item.Title</option>}</select></label>
+<label>De<input type="date" @bind:event="onisischange" @bind="from" /></label><label>Até<input type="date" @bind:event="onisischange" @bind="to" /></label></div>
+@if(from > to){<p role="alert">A data inicial precisa ser anterior ou igual à final.</p>}
+else
+{
+    var report = ReportData.Build(State, type, DateOnly.FromDateTime(from), DateOnly.FromDateTime(to));
+    <p class="muted">@report.Note</p>
+    <div class="actions"><button @onclick="ExportCsv" disabled="@busy">Exportar CSV</button><button @onclick="Print" disabled="@busy">Imprimir / salvar PDF</button></div>
+    @if(report.Rows.Count == 0){<p>Nenhum registro para este relatório no período selecionado.</p>}
+    else{<div class="table-scroll"><table><thead><tr>@foreach(var column in report.Columns){<th>@column</th>}</tr></thead><tbody>@foreach(var row in report.Rows){<tr>@foreach(var cell in row){<td>@cell</td>}</tr>}</tbody></table></div>}
+}
+<p class="error" role="alert">@error</p>
+</section>
+@code {
+    private string type = "revenue", error = "";
+    private DateTime from = new(ClinicClock.Today.Year, ClinicClock.Today.Month, 1), to = ClinicClock.Today;
+    private bool busy;
+    private async Task ExportCsv() => await Run(async report =>
+    {
+        if (await JS.InvokeAsync<bool>("confirm", "Exportar este relatório sem criptografia para o dispositivo?"))
+            await State.Vault.DownloadAsync($"isis-{type}-{from:yyyyMMdd}-{to:yyyyMMdd}.csv", ReportData.Csv(report), "text/csv;charset=utf-8");
+    });
+    private async Task Print() => await Run(report => JS.InvokeVoidAsync("isisUi.printDocument", report.Title + $" · {from:dd/MM/yyyy} a {to:dd/MM/yyyy}", ReportData.PrintText(report), "", "").AsTask());
+    private async Task Run(Func<ClinicReport, Task> action)
+    {
+        if (busy) return;
+        busy = true; error = "";
+        try { await action(ReportData.Build(State, type, DateOnly.FromDateTime(from), DateOnly.FromDateTime(to))); }
+        catch (DomainException exception) { error = exception.Message; }
+        catch (JSException) { error = "Não foi possível exportar. Verifique o espaço disponível e tente novamente."; }
+        finally { busy = false; }
+    }
+}
+

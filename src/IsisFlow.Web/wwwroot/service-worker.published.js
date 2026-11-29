@@ -1,0 +1,34 @@
+self.importScripts('./service-worker-assets.js');
+const cacheName = `isis-flow-${self.assetsManifest.version}`;
+const assets = self.assetsManifest.assets.filter(asset => !/service-worker\.js$/.test(asset.url));
+self.addEventListener('install', event => event.waitUntil((async () => {
+  const cache = await caches.open(cacheName);
+  await cache.addAll(assets.map(asset => new Request(asset.url, { integrity: asset.hash, cache: 'no-cache' })));
+})()));
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  for (const name of await caches.keys()) if (name.startsWith('isis-flow-') && name !== cacheName) await caches.delete(name);
+  await self.clients.claim();
+})()));
+self.addEventListener('message', event => {
+  if (event.data === 'REPAIR_OFFLINE_CACHE') event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(cacheName);
+      await cache.addAll(assets.map(asset => new Request(asset.url, { integrity: asset.hash, cache: 'no-cache' })));
+      event.ports[0]?.postMessage({ ready: true });
+    } catch { event.ports[0]?.postMessage({ ready: false }); }
+  })());
+  if (event.data === 'APPLY_UPDATE') self.skipWaiting();
+  if (event.data === 'OFFLINE_STATUS') event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    const entries = await Promise.all(assets.map(asset => cache.match(asset.url)));
+    event.ports[0]?.postMessage({ ready: entries.every(Boolean), version: self.assetsManifest.version });
+  })());
+});
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(cacheName);
+    const cached = await cache.match(event.request.mode === 'navigate' ? 'index.html' : event.request);
+    return cached || fetch(event.request);
+  })());
+});

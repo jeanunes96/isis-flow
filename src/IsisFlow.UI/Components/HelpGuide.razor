@@ -1,0 +1,39 @@
+﻿<div class="help-tools">
+    <button type="button" @onclick="OpenHelp" aria-expanded="@(open && !tour)">Como usar esta tela</button>
+    @if (ShowTour) { <button type="button" @onclick="StartTour" aria-expanded="@(open && tour)">Tour do sistema</button> }
+</div>
+@if (open)
+{
+    <section class="help-panel" aria-label="Tutorial do sistema" @onkeydown="HandleKey">
+        <div class="section-heading"><div><span class="eyebrow">@(tour ? $"TOUR · {index + 1} DE {HelpContent.Tour.Length}" : "PASSO A PASSO")</span><h2>Tutorial: @Topic.Title</h2></div><button type="button" @onclick="Close" aria-label="Fechar tutorial">×</button></div>
+        <p>@Topic.Purpose</p>
+        @if (tour) { <progress value="@(index + 1)" max="@HelpContent.Tour.Length" aria-label="Progresso do tour"></progress> }
+        <ol>@foreach (var step in Topic.Steps) { <li>@step</li> }</ol>
+        <p class="help-tip"><strong>Lembrete:</strong> @Topic.Tip</p>
+        @if (tour)
+        {
+            <div class="actions"><button type="button" disabled="@(index == 0)" @onclick="Previous">Anterior</button><button type="button" class="primary" @onclick="Next">@(index == HelpContent.Tour.Length - 1 ? "Concluir tour" : "Próxima tela")</button><button type="button" @onclick="Close">Sair do tour</button></div>
+            <p class="muted">Você pode recomeçar pelo botão Tour do sistema a qualquer momento. O tour não cria nem altera registros.</p>
+        }
+        else { <button type="button" @onclick="Close">Entendi</button> }
+    </section>
+}
+@code {
+    [Parameter] public string Context { get; set; } = "home";
+    [Parameter] public bool ShowTour { get; set; } = true;
+    private bool open, tour;
+    private int index;
+    private string? previousContext;
+    private HelpTopic Topic => tour ? HelpContent.Tour[index] : HelpContent.Find(Context);
+    protected override void OnParametersSet()
+    {
+        if (previousContext != Context) { open = false; tour = false; }
+        previousContext = Context;
+    }
+    private void OpenHelp() { tour = false; open = !open; }
+    private void StartTour() { index = 0; tour = true; open = true; }
+    private void Previous() { if (index > 0) index--; }
+    private void Next() { if (index < HelpContent.Tour.Length - 1) index++; else Close(); }
+    private void Close() { open = false; tour = false; }
+    private void HandleKey(KeyboardEventArgs args) { if (args.Key == "Escape") Close(); }
+}

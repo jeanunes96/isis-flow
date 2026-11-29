@@ -1,0 +1,48 @@
+@using System.Text.Json
+@inject ClinicState State
+@inject IJSRuntime JS
+<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true"><div class="section-heading"><h2>@Patient["name"]</h2><button @onclick="Closed">Fechar</button></div>
+<HelpGuide Context="history" ShowTour="false" /><p>@Patient["phone"] · @Patient["email"]</p>
+<div class="actions">@foreach(var tab in Tabs){<button class="@(tab.Store==selected ? "primary" : "")" @onclick="()=>selected=tab.Store">@tab.Label</button>}</div>
+@foreach(var row in State.Rows(selected).Where(r=>r["patient"]==Patient.Id).OrderByDescending(r=>r.CreatedAt))
+{
+    <article class="history-item"><strong>@(row["name"]!="" ? row["name"] : ClinicClock.InSaoPaulo(row.CreatedAt).ToString("dd/MM/yyyy HH:mm"))</strong>
+    @if(selected=="SignedDocuments")
+    {
+        <div style="white-space:pre-wrap">@row["body"]</div><p class="muted">Hash @row["hash"]</p><div class="actions"><button @onclick="()=>Verify(row)">Verificar integridade</button><button @onclick="()=>PrintDocument(row)">Exportar PDF</button></div>
+    }
+    else if(selected=="ClinicalRecords")
+    {
+        @foreach(var field in Modules.All.Single(m=>m.Store==selected).Fields.Where(f=>f.Key!="patient" && row[f.Key]!="")){<p><strong>@field.Label</strong><br/>@row[field.Key]</p>}
+        <ClinicalAttachments Entry="row" ReadOnly="true" />
+        @foreach(var revision in State.Rows("ClinicalRecordRevisions").Where(r=>r["recordId"]==row.Id).OrderBy(r=>r.CreatedAt)){<details><summary>Versão anterior · @revision["reason"]</summary><p>@revision["evolution"]</p></details>}
+    }
+    else if(selected=="AnamnesisResponses") {<p style="white-space:pre-wrap">@row["body"]</p>}
+    else
+    {
+        @foreach(var field in Modules.All.Single(m=>m.Store==selected).Fields.Where(f=>f.Key!="patient" && row[f.Key]!="")){<p><strong>@field.Label</strong> @row[field.Key]</p>}
+    }
+    </article>
+}
+@if(!State.Rows(selected).Any(r=>r["patient"]==Patient.Id)){<div class="empty">Nenhum registro neste histórico.</div>}
+<p role="status">@feedback</p><button @onclick="Export">Exportar dados do paciente</button>
+</section></div>
+@code {
+    [Parameter, EditorRequired] public ClinicEntry Patient { get; set; }=default!;
+    [Parameter] public EventCallback Closed { get; set; }
+    [Parameter] public EventCallback Export { get; set; }
+    private string selected="ClinicalRecords",feedback="";
+    private static readonly (string Store,string Label)[] Tabs=[("ClinicalRecords","Prontuário"),("Appointments","Agenda"),("FinancialTransactions","Financeiro"),("AnamnesisResponses","Anamnese"),("SignedDocuments","Documentos")];
+    private async Task Verify(ClinicEntry document)
+    {
+        if(document["canonicalPayload"]==""){feedback="Este documento não possui conteúdo canônico verificável.";return;}
+        var actual=await JS.InvokeAsync<string>("isisUi.sha256",document["canonicalPayload"]);
+        var payload=JsonSerializer.Deserialize<JsonElement>(document["canonicalPayload"]);
+        var matches=payload.GetProperty("body").GetString()==document["body"] && payload.GetProperty("patientSignature").GetString()==document["signature"] && payload.GetProperty("professionalSignature").GetString()==document["professionalSignature"];
+        feedback=actual==document["hash"] && matches ? "Integridade do conteúdo assinado verificada." : "Falha de integridade. Preserve o arquivo e verifique o backup.";
+    }
+    private Task PrintDocument(ClinicEntry document) => document["pdf"]!=""
+        ? JS.InvokeVoidAsync("isisPdf.download",document["pdf"],document["name"]).AsTask()
+        : JS.InvokeVoidAsync("isisUi.printSignedDocument",document["name"],document["body"],document["signature"],document["professionalSignature"],document["hash"],document["date"]).AsTask();
+}
+

@@ -1,0 +1,11 @@
+.tools/
+**/bin/
+**/obj/
+node_modules/
+TestResults/
+playwright-report/
+test-results/
+*.isisbackup
+*.user
+.env*
+artifacts/

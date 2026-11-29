@@ -1,0 +1,79 @@
+@inject ClinicState State
+@inject IJSRuntime JS
+@using System.Text.Json
+
+<section class="panel">
+<div class="form-grid">
+    <label>Paciente<select aria-label="Paciente" @bind="patientId"><option value="">Selecionar</option>@foreach(var row in State.Rows("Patients")){<option value="@row.Id">@row["name"]</option>}</select></label>
+    <label>Atendimento<select @bind="appointmentId"><option value="">Planejamento independente</option>@foreach(var row in State.Rows("Appointments").Where(r => r["patient"] == patientId)){<option value="@row.Id">@row["date"]</option>}</select></label>
+    <label>Vista<select @bind="view"><option>Frontal</option><option>Perfil esquerdo</option><option>Perfil direito</option></select></label>
+    <label>Produto<input @bind="product" /></label>
+    <label>Lote<input @bind="lot" /></label>
+    <label>Observações do mapa<textarea @bind="notes"></textarea></label>
+</div>
+<div class="actions"><button @onclick="Prepare">Iniciar novo mapa</button><button @onclick="Undo" disabled="@(!prepared)">Desfazer</button><button @onclick="Redo" disabled="@(!prepared)">Refazer</button></div>
+@if(prepared)
+{
+    <div class="form-grid">
+        <label>Ferramenta<select @bind="mode" @bind:after="Configure"><option value="point">Pontos</option><option value="draw">Desenho livre</option><option value="select">Selecionar marcação</option></select></label>
+        <label>Cor<input type="color" @bind="color" @bind:after="Configure" /></label>
+        <label>Unidades do ponto<input type="number" min="0" step="0.01" @bind="units" @bind:after="Configure" /></label>
+        <label>Observação da marcação<input @bind="pointNote" @bind:after="Configure" /></label>
+    </div>
+    <div class="actions"><button @onclick="ApplySelection">Aplicar à seleção</button><button @onclick="DeleteSelection">Excluir seleção</button><button class="primary" @onclick="Save">Salvar mapa</button><button @onclick="ExportPng">Exportar PNG</button><button @onclick="ExportPdf">Imprimir / salvar PDF</button></div>
+}
+<p class="error" role="alert">@error</p><p role="status">@message</p>
+<canvas id="mapping-editor" width="600" height="700" aria-label="Mapa facial com toque e Apple Pencil"></canvas>
+<p>As unidades e posições são registradas pela profissional. Selecione uma marcação para corrigir suas unidades ou observações.</p>
+<h2>Mapas anteriores</h2>
+<div class="photo-grid">@foreach(var row in State.Rows("FacialMappings").Where(r => r["patient"] == patientId).OrderByDescending(r => r.CreatedAt)){<figure><img src="@row["image"]" alt="@row["view"]"/><figcaption>@row["view"] · @row["total"] unidades · @row.CreatedAt.ToString("dd/MM/yyyy")<p>@row["product"] · @row["lot"]</p><button @onclick="() => Load(row)">Abrir cópia para novo registro</button></figcaption></figure>}</div>
+</section>
+
+@code {
+    private string patientId = "", appointmentId = "", view = "Frontal", product = "", lot = "", notes = "";
+    private string mode = "point", color = "#9a4960", pointNote = "", error = "", message = "";
+    private decimal units;
+    private bool prepared;
+    private Task Configure() => JS.InvokeVoidAsync("isisMapping.configure", mode, color, units, pointNote).AsTask();
+    private async Task Prepare()
+    {
+        if (prepared && !await JS.InvokeAsync<bool>("confirm", "Iniciar um novo mapa e descartar as marcações ainda não salvas?")) return;
+        await JS.InvokeVoidAsync("isisMapping.prepare", "mapping-editor", view, null);
+        prepared = true; await Configure();
+    }
+    private Task Undo() => JS.InvokeVoidAsync("isisMapping.undo").AsTask();
+    private Task Redo() => JS.InvokeVoidAsync("isisMapping.redo").AsTask();
+    private Task ApplySelection() => JS.InvokeVoidAsync("isisMapping.applySelection").AsTask();
+    private Task DeleteSelection() => JS.InvokeVoidAsync("isisMapping.deleteSelection").AsTask();
+    private async Task Load(ClinicEntry row)
+    {
+        if (row["geometry"] == "") { error = "Este mapa antigo pode ser consultado pela imagem, mas não possui geometria editável."; return; }
+        if (prepared && !await JS.InvokeAsync<bool>("confirm", "Abrir uma cópia e descartar marcações ainda não salvas?")) return;
+        view = row["view"]; product = row["product"]; lot = row["lot"]; notes = row["notes"];
+        await JS.InvokeVoidAsync("isisMapping.prepare", "mapping-editor", view, JsonSerializer.Deserialize<JsonElement>(row["geometry"]));
+        prepared = true; await Configure();
+    }
+    private async Task Save()
+    {
+        error = ""; message = "";
+        try
+        {
+            if (patientId == "") throw new InvalidOperationException("Selecione o paciente.");
+            var data = await JS.InvokeAsync<JsonElement>("isisMapping.read");
+            var row = new ClinicEntry();
+            row["patient"] = patientId; row["appointment"] = appointmentId;
+            row["view"] = data.GetProperty("view").GetString()!; row["product"] = product; row["lot"] = lot; row["notes"] = notes;
+            row["image"] = data.GetProperty("image").GetString()!; row["geometry"] = data.GetProperty("geometry").GetRawText();
+            row["total"] = data.GetProperty("total").GetDecimal().ToString(CultureInfo.InvariantCulture);
+            await State.SaveAsync("FacialMappings", row);
+            message = "Mapa salvo como um novo registro no histórico.";
+        }
+        catch (Exception exception) { error = exception.Message; }
+    }
+    private Task ExportPng() => JS.InvokeVoidAsync("isisMapping.exportPng").AsTask();
+    private async Task ExportPdf()
+    {
+        var data = await JS.InvokeAsync<JsonElement>("isisMapping.read");
+        await JS.InvokeVoidAsync("isisUi.printDocument", "Mapa facial", $"{State.Name("Patients", patientId)}\n{product} · Lote {lot}\n{notes}\nTotal registrado {data.GetProperty("total")}", data.GetProperty("image").GetString(), "");
+    }
+}

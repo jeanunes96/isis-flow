@@ -1,0 +1,45 @@
+@inject ClinicState State
+<div class="metrics">
+    @foreach (var metric in Metrics())
+    {
+        <article><span>@metric.Label</span><strong>@metric.Value</strong></article>
+    }
+</div>
+<p class="muted">Recebimentos e despesas seguem a data do pagamento. Saldos iniciais seguem a data de cadastro. Valores previstos seguem o vencimento.</p>
+<section class="panel"><h2>Evolução dos recebimentos líquidos</h2>
+@foreach(var month in Monthly())
+{
+    <div class="agenda-item"><span>@month.Date.ToString("MMM yyyy", CultureInfo.GetCultureInfo("pt-BR"))</span><meter min="0" max="@month.Maximum" value="@Math.Max(0, month.Value)" aria-label="Recebimentos líquidos"></meter><strong>@month.Value.ToString("C2", CultureInfo.GetCultureInfo("pt-BR"))</strong></div>
+}
+</section>
+<div class="dashboard-grid">
+<section class="panel"><h2>Procedimentos realizados</h2>
+@foreach(var group in State.Rows("Appointments").Where(row => row["status"] == "Concluído" && ClinicalMetrics.InPeriod(row["date"], From, To)).GroupBy(row => row["procedure"]).OrderByDescending(group => group.Count()))
+{<p>@State.Name("Procedures", group.Key) <strong>@group.Count()</strong></p>}
+</section>
+<section class="panel"><h2>Atenção ao estoque</h2>
+@if(Alerts.Count == 0){<p>Nenhum alerta de estoque.</p>}
+@foreach(var alert in Alerts){<p><strong>@alert.Product</strong> · @alert.Lot · Saldo @alert.Balance @(alert.Low ? "— estoque baixo" : "— validade " + alert.Expires?.ToString("dd/MM/yyyy"))</p>}
+</section></div>
+@code {
+    [Parameter] public DateOnly From { get; set; } = ClinicalMetrics.SaoPauloDate(DateTimeOffset.UtcNow).AddDays(-30);
+    [Parameter] public DateOnly To { get; set; } = ClinicalMetrics.SaoPauloDate(DateTimeOffset.UtcNow);
+    private IReadOnlyList<InventoryAlert> Alerts => ClinicalMetrics.Inventory(State, ClinicalMetrics.SaoPauloDate(DateTimeOffset.UtcNow));
+    private IEnumerable<(DateOnly Date, decimal Value, decimal Maximum)> Monthly()
+    {
+        var end = new DateOnly(To.Year, To.Month, 1);
+        var count = Math.Min(6, (end.Year - 1) * 12 + end.Month);
+        var months = Enumerable.Range(0, count).Select(index => end.AddMonths(index - count + 1)).ToArray();
+        var values = months.Select(month => ClinicalMetrics.Calculate(State, month, month.AddMonths(1).AddDays(-1)).Received).ToArray();
+        var maximum = Math.Max(1, values.Max());
+        return months.Select((month, index) => (month, values[index], maximum));
+    }
+    private IEnumerable<(string Label, string Value)> Metrics()
+    {
+        var values = ClinicalMetrics.Calculate(State, From, To);
+        string Brl(decimal value) => value.ToString("C2", CultureInfo.GetCultureInfo("pt-BR"));
+        return new[] { ("Faturamento previsto", Brl(values.Billed)), ("Recebido líquido", Brl(values.Received)), ("A receber", Brl(values.Pending)),
+            ("Despesas pagas", Brl(values.Expenses)), ("Resultado de caixa", Brl(values.Profit)), ("Ticket médio dos atendimentos", Brl(values.AverageTicket)),
+            ("Pacientes cadastrados", values.Patients.ToString()), ("Novos pacientes", values.NewPatients.ToString()), ("Atendimentos realizados", values.Completed.ToString()), ("Agendamentos ativos", values.Scheduled.ToString()) };
+    }
+}

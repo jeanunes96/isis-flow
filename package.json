@@ -1,0 +1,15 @@
+{
+  "name": "isis-flow-validation",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "test:ui": "node scripts/ui-smoke.mjs",
+    "test:clinical": "node scripts/clinical-smoke.mjs",
+    "test:infrastructure": "node scripts/infrastructure-smoke.mjs"
+  },
+  "devDependencies": {
+    "dexie": "4.4.7",
+    "jspdf": "4.2.1",
+    "playwright": "1.62.1"
+  }
+}

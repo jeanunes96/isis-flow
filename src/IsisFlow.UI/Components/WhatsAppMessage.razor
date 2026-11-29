@@ -1,0 +1,39 @@
+@inject ClinicState State
+<div class="modal-backdrop"><section class="modal compact" role="dialog" aria-modal="true"><div class="section-heading"><h2>Contato pelo WhatsApp</h2><button @onclick="Closed">Fechar</button></div>
+@if (Patient["contact"] != "Sim")
+{
+    <p>Este paciente não possui autorização de contato registrada. Revise sua preferência no cadastro antes de preparar a mensagem.</p>
+}
+else if (Phone == "") { <p>Informe um telefone brasileiro válido no cadastro do paciente.</p> }
+else
+{
+    <p>@Patient["name"] · @Patient["phone"]</p><label>Mensagem<textarea rows="6" @bind="message"></textarea></label><p class="muted">O link abre o WhatsApp com o telefone e o texto preenchidos. Confira o destinatário e confirme o envio no WhatsApp.</p><a class="button-link primary" href="@Link" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a><button @onclick="RecordContact" disabled="@saved">Registrar contato realizado</button><p role="status">@feedback</p>
+}
+</section></div>
+@code {
+    [Parameter, EditorRequired] public ClinicEntry Patient { get; set; }=default!;
+    [Parameter] public string Context { get; set; }="";
+    [Parameter] public EventCallback Closed { get; set; }
+    private string message="",feedback="";
+    private bool saved;
+    private string Phone
+    {
+        get
+        {
+            var digits=new string(Patient["phone"].Where(char.IsAsciiDigit).ToArray());
+            if(digits.Length is 10 or 11) return "55"+digits;
+            return digits.Length is 12 or 13 && digits.StartsWith("55",StringComparison.Ordinal) ? digits : "";
+        }
+    }
+    private string Link=>$"https://wa.me/{Phone}?text={Uri.EscapeDataString(message)}";
+    protected override void OnInitialized()=>message=ClinicPreferences.Message(State.Profile,Patient["name"].Split(' ')[0],State.ClinicName,Context);
+    private async Task RecordContact()
+    {
+        try
+        {
+            var task=new ClinicEntry();task["name"]="Contato manual pelo WhatsApp";task["patient"]=Patient.Id;task["date"]=ClinicalMetrics.SaoPauloDate(DateTimeOffset.UtcNow).ToString("yyyy-MM-dd");task["status"]="Concluída";task["notes"]=message;
+            await State.SaveAsync("Tasks",task);saved=true;feedback="Contato registrado no acompanhamento.";
+        }
+        catch(JSException){feedback="Não foi possível registrar o contato. Verifique o cofre.";}
+    }
+}

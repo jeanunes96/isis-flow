@@ -1,0 +1,144 @@
+@using System.Text.Json
+@using IsisFlow.Infrastructure
+@inject ClinicState State
+@inject IJSRuntime JS
+
+<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="document-heading">
+<div class="section-heading"><h2 id="document-heading">@Template["name"]</h2><button @onclick="Cancel" disabled="@saving">Fechar</button></div>
+<HelpGuide Context="signing" ShowTour="false" />
+@if (!prepared)
+{
+    <label>Paciente<select @bind="patientId"><option value="">Selecionar paciente</option>@foreach (var patient in State.Rows("Patients").Where(row => row["status"] != "Arquivado")){<option value="@patient.Id">@patient["name"]</option>}</select></label>
+    <label>Profissional responsável<input @bind="professional" /></label>
+    @if (IsAnamnesis)
+    {
+        @foreach (var question in questions)
+        {
+            <label>@question.Label
+            @if (question.YesNo)
+            {
+                <select value="@answers[question.Id]" @onchange="e => ChangeAnswer(question.Id, e.Value?.ToString() ?? string.Empty)"><option value="">Selecionar resposta</option><option>Não</option><option>Sim</option><option>Não informado</option></select>
+            }
+            else { <textarea rows="2" value="@answers[question.Id]" @onchange="e => ChangeAnswer(question.Id, e.Value?.ToString() ?? string.Empty)"></textarea> }
+            </label>
+            @if (question.YesNo && answers[question.Id] == "Sim")
+            {
+                <label>Detalhes de @question.Label.ToLowerInvariant()<textarea rows="2" value="@details[question.Id]" @onchange="e => details[question.Id] = e.Value?.ToString() ?? string.Empty"></textarea></label>
+            }
+        }
+    }
+    else { <label>Texto do documento<textarea rows="14" @bind="body"></textarea></label> }
+    <button class="primary" @onclick="Prepare">Revisar conteúdo para assinatura</button>
+}
+else
+{
+    <p class="muted">Confira o texto final com o paciente. As duas assinaturas serão vinculadas a este conteúdo e à versão do modelo.</p>
+    <article class="document-preview"><h3>@Template["name"]</h3><p>Paciente @patientName · CPF @patientCpf</p><p>Profissional @professional</p><div style="white-space:pre-wrap">@resolvedBody</div></article>
+    <h3>Assinatura do paciente</h3>
+    <canvas id="patient-document-signature" width="800" height="220" aria-label="Assinatura do paciente"></canvas>
+    <button @onclick='() => JS.InvokeVoidAsync("isisUi.clearCanvas", "patient-document-signature").AsTask()'>Limpar assinatura do paciente</button>
+    <h3>Assinatura da profissional</h3>
+    <canvas id="professional-document-signature" width="800" height="220" aria-label="Assinatura da profissional"></canvas>
+    <button @onclick='() => JS.InvokeVoidAsync("isisUi.clearCanvas", "professional-document-signature").AsTask()'>Limpar assinatura da profissional</button>
+    <p class="muted">A assinatura desenhada registra o aceite. Sua validade e adequação devem ser avaliadas pela profissional e assessoria jurídica. Este mecanismo não utiliza certificado digital.</p>
+    <div class="actions"><button @onclick="BackToEditing" disabled="@saving">Editar conteúdo e refazer assinaturas</button><button class="primary" @onclick="Save" disabled="@saving">@(saving ? "Salvando…" : "Finalizar documento assinado")</button></div>
+}
+<p class="error" role="alert">@error</p>
+</section></div>
+
+@code {
+    [Parameter, EditorRequired] public ClinicEntry Template { get; set; } = default!;
+    [Parameter] public EventCallback Cancel { get; set; }
+    [Parameter] public EventCallback Saved { get; set; }
+    [Parameter] public string InitialPatient { get; set; }="";
+    private string patientId = "", professional = "Carla Isis", body = "", resolvedBody = "", patientName = "", patientCpf = "", error = "";
+    private bool prepared, initializeSignatures, saving;
+    private List<AnamnesisQuestion> questions = [];
+    private Dictionary<string, string> answers = new(), details = new();
+    private bool IsAnamnesis => Template["questions"] != "";
+
+    protected override void OnInitialized()
+    {
+        body = Template["body"];
+        patientId = InitialPatient;
+        professional = State.Rows("Settings").FirstOrDefault(row => row["professional"] != "")?["professional"] ?? "Carla Isis";
+        questions = DocumentContent.ParseQuestions(Template["questions"]);
+        foreach (var question in questions) { answers[question.Id] = ""; details[question.Id] = ""; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!initializeSignatures) return;
+        initializeSignatures = false;
+        await JS.InvokeVoidAsync("isisUi.signature", "patient-document-signature");
+        await JS.InvokeVoidAsync("isisUi.signature", "professional-document-signature");
+    }
+
+    private void ChangeAnswer(string id, string value)
+    {
+        answers[id] = value;
+        if (value != "Sim") details[id] = "";
+    }
+
+    private void Prepare()
+    {
+        error = "";
+        var patient = State.Rows("Patients").SingleOrDefault(row => row.Id == patientId);
+        if (patient is null || string.IsNullOrWhiteSpace(professional)) { error = "Selecione o paciente e identifique a profissional."; return; }
+        if (Template["status"] != "Aprovado") { error = "O modelo deve ser aprovado pela profissional."; return; }
+        if (IsAnamnesis && questions.Any(question => string.IsNullOrWhiteSpace(answers[question.Id]))) { error = "Responda todas as perguntas. Use Não informado quando aplicável."; return; }
+        patientName = patient["name"]; patientCpf = patient["cpf"];
+        var source = IsAnamnesis ? DocumentContent.AnswerText(questions, answers, details) : body;
+        resolvedBody = DocumentContent.Resolve(source, patientName, patientCpf, professional, ClinicClock.Today);
+        if (string.IsNullOrWhiteSpace(resolvedBody)) { error = "Preencha o conteúdo do documento."; return; }
+        prepared = initializeSignatures = true;
+    }
+
+    private void BackToEditing() { prepared = false; resolvedBody = ""; }
+
+    private async Task Save()
+    {
+        if (saving) return;
+        saving = true; error = "";
+        try
+        {
+            var patientSignature = await JS.InvokeAsync<string>("isisUi.signatureData", "patient-document-signature");
+            var professionalSignature = await JS.InvokeAsync<string>("isisUi.signatureData", "professional-document-signature");
+            var document = new ClinicEntry();
+            var signedAt = DateTimeOffset.UtcNow.ToString("O");
+            var payload = JsonSerializer.Serialize(new
+            {
+                format = "ISIS-SIGNED-DOCUMENT-1", id = document.Id, patientId, patientName, patientCpf,
+                professional, title = Template["name"], body = resolvedBody, signedAt,
+                template = Template, answers = IsAnamnesis ? answers : null,
+                details = IsAnamnesis ? details : null, patientSignature, professionalSignature
+            });
+            document["patient"] = patientId; document["name"] = Template["name"]; document["body"] = resolvedBody;
+            document["professional"] = professional; document["date"] = signedAt; document["template"] = Template.Id;
+            document["signature"] = patientSignature; document["professionalSignature"] = professionalSignature;
+            document["canonicalPayload"] = payload; document["hash"] = await JS.InvokeAsync<string>("isisUi.sha256", payload);
+            var pdf = await JS.InvokeAsync<JsonElement>("isisPdf.signed", document["name"], resolvedBody, patientSignature, professionalSignature, document["hash"], signedAt);
+            document["pdf"] = pdf.GetProperty("data").GetString()!;
+            document["pdfHash"] = pdf.GetProperty("hash").GetString()!;
+            var mutations = new List<VaultMutation> { new("SignedDocuments", document.Id, document) };
+            if (IsAnamnesis)
+            {
+                var response = new ClinicEntry(); response["patient"] = patientId; response["name"] = Template["name"];
+                response["template"] = Template.Id; response["document"] = document.Id; response["date"] = signedAt;
+                response["answers"] = JsonSerializer.Serialize(answers); response["details"] = JsonSerializer.Serialize(details);
+                response["questions"] = JsonSerializer.Serialize(questions); response["body"] = resolvedBody;
+                mutations.Add(new("AnamnesisResponses", response.Id, response));
+            }
+            var audit = new ClinicEntry(); audit["action"] = "Documento finalizado"; audit["recordId"] = document.Id;
+            mutations.Add(new("AuditEvents", audit.Id, audit));
+            await State.Vault.CommitAsync(mutations);
+            await State.LoadAsync();
+            await JS.InvokeVoidAsync("isisPdf.download", document["pdf"], document["name"]);
+            await Saved.InvokeAsync();
+        }
+        catch (JSException) { error = "Assine nos dois campos e verifique se o cofre está desbloqueado antes de salvar."; }
+        catch (InvalidOperationException) { error = "Os dados mudaram. Reabra o formulário e confira o conteúdo."; }
+        finally { saving = false; }
+    }
+}
+

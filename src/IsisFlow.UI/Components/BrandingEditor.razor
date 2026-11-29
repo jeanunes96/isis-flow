@@ -1,0 +1,17 @@
+@inject IJSRuntime JS
+<section class="panel"><h3>Identidade visual</h3><label>Cor principal<input type="color" value="@(Entry["accent"]=="" ? "#9a4960" : Entry["accent"])" @onchange='e=>Entry["accent"]=e.Value?.ToString() ?? "#9a4960"' /></label><label>Logotipo (PNG ou JPEG, até 2 MB)<InputFile OnChange="ReadLogo" accept="image/png,image/jpeg" /></label>@if(Entry["logo"]!=""){<img class="clinic-logo" src='@Entry["logo"]' alt="Logotipo da clínica"/><button @onclick='()=>Entry["logo"]=""'>Remover logotipo</button>}<p class="error">@error</p></section>
+@code {
+    [Parameter,EditorRequired] public ClinicEntry Entry {get;set;}=default!;
+    private string error="";
+    private async Task ReadLogo(InputFileChangeEventArgs args)
+    {
+        error="";
+        try
+        {
+            if(args.File.ContentType is not "image/png" and not "image/jpeg"){error="Selecione PNG ou JPEG.";return;}
+            using var stream=args.File.OpenReadStream(2*1024*1024);using var memory=new MemoryStream();await stream.CopyToAsync(memory);
+            Entry["logo"]=await JS.InvokeAsync<string>("isisUi.compressPhoto",$"data:{args.File.ContentType};base64,{Convert.ToBase64String(memory.ToArray())}");
+        }
+        catch(Exception exception) when(exception is IOException or JSException){error="Não foi possível ler o logotipo. Confira o formato e o tamanho.";}
+    }
+}
