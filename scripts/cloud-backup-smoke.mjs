@@ -77,6 +77,11 @@ try {
   await call(first, 'run', true);
   assert.equal(uploads, 3);
   console.log('OK failure preserves last confirmed receipt and retry succeeds');
+  await first.context().setOffline(true);
+  await assert.rejects(call(first, 'run', true), /pendente/);
+  assert.equal(uploads, 3);
+  await first.context().setOffline(false);
+  console.log('OK offline upload stays pending');
   const fresh = await page();
   await fresh.getByLabel('Código de recuperação', { exact: true }).fill(key);
   await fresh.getByRole('button', { name: 'Restaurar da Cloudflare', exact: true }).click();
@@ -97,4 +102,27 @@ try {
   console.log('OK empty-device UI restoration, password rejection, preview and recovered patient');
   await assert.rejects(call(first, 'list', 'a'.repeat(64)), /inválido/);
   console.log('OK wrong recovery code rejected');
+  await first.evaluate(async () => {
+    const vault = await import('/_content/IsisFlow.Infrastructure/vault.js');
+    await vault.commit([{ store: 'Patients', id: 'preserve-before-restore', value: { id: 'preserve-before-restore', fields: { name: 'Paciente Antes Restauracao' } } }]);
+  });
+  await first.getByLabel('Código de recuperação', { exact: true }).fill(key);
+  await first.getByRole('button', { name: 'Restaurar da Cloudflare', exact: true }).click();
+  await first.getByLabel('Senha do cofre desta cópia', { exact: true }).fill(password);
+  await first.getByRole('button', { name: 'Verificar cópia selecionada', exact: true }).click();
+  await first.getByText(/Cópia verificada de/).waitFor();
+  await first.getByLabel('Digite RESTAURAR para confirmar', { exact: true }).fill('RESTAURAR');
+  failUploads = true;
+  await first.getByRole('button', { name: 'Confirmar restauração', exact: true }).click();
+  await first.getByRole('alert').filter({ hasText: /Backup pendente/ }).waitFor();
+  assert.equal(await first.evaluate(async () => (await (await import('/_content/IsisFlow.Infrastructure/vault.js')).getAll('Patients')).length), 2);
+  failUploads = false;
+  const before = uploads;
+  await first.getByRole('button', { name: 'Confirmar restauração', exact: true }).click();
+  await first.getByRole('button', { name: 'Desbloquear', exact: true }).waitFor();
+  assert.equal(uploads, before + 1);
+  const preserved = [...objects.values()].sort((a, b) => b.key.localeCompare(a.key))[0].body.toString();
+  const preview = await first.evaluate(async ({ preserved, password }) => (await import('/_content/IsisFlow.Infrastructure/vault.js')).previewBackup(preserved, password), { preserved, password });
+  assert.equal(preview.counts.Patients, 2);
+  console.log('OK existing vault preserved before restore; failed preservation blocks replacement');
 } finally { await browser.close(); }

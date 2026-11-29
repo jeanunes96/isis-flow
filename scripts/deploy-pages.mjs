@@ -39,6 +39,14 @@ if (bucket.status === 404) {
   });
   if (!created.ok) throw new Error(`Não foi possível criar o armazenamento privado (HTTP ${created.status}). Ative R2 e autorize Account / Workers R2 Storage / Edit no token existente.`);
 } else if (!bucket.ok) throw new Error(`Acesso R2 indisponível (HTTP ${bucket.status}). Ative R2 e autorize Account / Workers R2 Storage / Edit no token existente.`);
+const privacyChecks = await Promise.all(['managed', 'custom'].map(async kind => {
+  const response = await fetch(`${bucketEndpoint}/domains/${kind}`, { headers: apiHeaders });
+  const body = await response.json();
+  if (!response.ok || !body.success) throw new Error('Não foi possível verificar a privacidade do bucket R2. Publicação interrompida.');
+  return body.result;
+}));
+if (privacyChecks[0].enabled !== false || !Array.isArray(privacyChecks[1].domains) || privacyChecks[1].domains.some(domain => domain.enabled))
+  throw new Error('O bucket de backups precisa ter r2.dev e todos os domínios públicos desativados.');
 const owner = JSON.parse(await readFile('cloud/backup-owner.json', 'utf8'));
 if (!/^[a-f0-9]{64}$/.test(owner.keyHash)) throw new Error('Hash do código de recuperação inválido.');
 await copyFile('cloud/backup-worker.mjs', path.join(directory, '_worker.js'));

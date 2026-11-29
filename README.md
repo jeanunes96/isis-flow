@@ -30,5 +30,8 @@ No ambiente desta sessão, o SDK está em `.tools/dotnet/dotnet.exe`. Defina `DO
 - [Segurança](docs/SECURITY.md)
 - [Instalação no iPad](docs/IPAD_INSTALLATION.md)
 - [Backup e restauração](docs/BACKUP_RESTORE.md)
+- [Backup diário privado e recuperação](docs/DAILY_BACKUP.md)
 
 Nenhum dado de paciente deve ser incluído no repositório, nos testes ou nos artefatos publicados. Os testes utilizam dados fictícios.
+
+Backup diário privado e recuperação guiada: consulte [as instruções](docs/DAILY_BACKUP.md). A ativação em produção depende do deploy com acesso R2 autorizado.

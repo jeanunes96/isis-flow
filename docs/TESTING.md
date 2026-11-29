@@ -49,3 +49,7 @@ O teste de atualização altera somente o identificador de build numa origem iso
 ## Execução de publicação e tutoriais
 
 A execução GitHub Actions 46318445991, de 29/11/2026, passou integralmente e publicou o commit 589836abbd9a7f401da5b6d6c49524934baced74. O total passou a 72 testes .NET (14 Domain, 3 Application, 55 componentes/regras). A matriz inclui o tour de 19 etapas, ajuda por tela, preservação de rascunhos e tutorial offline. O tutorial foi também testado na URL de produção em Chromium e WebKit. Resultados anteriores de cobertura permanecem identificados como medições locais anteriores à adição da ajuda.
+
+## Backup privado diário (29/11/2026)
+
+Seis testes do serviço passaram: autenticação, indisponibilidade segura, integridade, limite de tamanho, retenção e metadados restauráveis. O fluxo de navegador passou em Chromium e WebKit com armazenamento remoto simulado: ativação, deduplicação no mesmo dia, envio no dia seguinte, falha/repetição, espera offline, restauração em aparelho vazio, senha/código incorretos e preservação obrigatória do cofre atual antes da substituição. Os testes não equivalem à comprovação de upload no R2 real. Execute node --test scripts/cloud-backup-tests.mjs e node scripts/cloud-backup-smoke.mjs.
