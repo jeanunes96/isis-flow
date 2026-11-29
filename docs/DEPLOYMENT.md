@@ -24,3 +24,7 @@ Use sempre https://isis-flow.pages.dev/ no iPad. Trocar a origem cria outro espa
 O uso local não exige serviços pagos. O backup R2 depende da ativação na conta e das franquias; consumo excedente pode gerar cobrança. Plano gratuito e franquias do GitHub Actions/Cloudflare dependem das condições da conta. Nenhum serviço pago foi contratado. Domínio personalizado é opcional.
 
 Referência: [Direct Upload com CI](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
+
+## Situação da ativação do backup
+
+A tentativa 46320764663 aprovou toda a validação e falhou no acesso R2 com HTTP 403 antes de publicar. A versão anterior permanece em produção. Não considerar o backup online ativado até uma publicação e verificação bem-sucedidas.

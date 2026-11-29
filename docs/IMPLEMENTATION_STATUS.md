@@ -74,3 +74,7 @@ Testes de componentes e regras abrangem vinculação dos formulários, escape de
 ## Ajuda permanente
 
 Tour interativo de 19 etapas, instruções específicas para todas as áreas e ajuda em formulários, histórico e assinaturas. Três testes de componentes e três cenários de navegador por engine passaram, incluindo reinício e preservação de rascunhos. Conteúdo local disponível offline após preparação do cache.
+
+## Backup privado diário — ativação pendente
+
+Implementado e testado: backup criptografado diário, código de recuperação separado, prévia de restauração, recuperação em dispositivo vazio e preservação do cofre atual antes de substituí-lo. Os testes locais passaram em Chromium/WebKit. A validação completa da execução 46320764663 passou, mas o deploy foi interrompido por HTTP 403 no acesso R2 em 29/11/2026. A produção permanece na versão anterior; backup online ainda não está ativo. É necessário ativar R2 e permitir Workers R2 Storage Edit no token Cloudflare já configurado. Consulte DAILY_BACKUP.md.
