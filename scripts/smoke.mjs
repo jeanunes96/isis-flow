@@ -1,11 +1,5 @@
 import { createHash } from 'node:crypto';
 const base = new URL(process.argv[2]);
-if (base.protocol === 'https:') {
-  const denied = await fetch(new URL('/api/backup', base), { cache: 'no-store' });
-  if (denied.status !== 401 || denied.headers.get('Cache-Control') !== 'no-store')
-    throw new Error('O serviço de backup deve estar configurado e recusar acesso sem código (HTTP 401).');
-  console.log('OK backup privado recusa acesso sem código');
-}
 if (base.protocol !== 'https:' && base.hostname !== '127.0.0.1' && base.hostname !== 'localhost') {
   throw new Error('Produção exige HTTPS.');
 }

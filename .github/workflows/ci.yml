@@ -42,13 +42,11 @@ jobs:
           PORT: 5181
         run: |
           node scripts/backup-validation-tests.mjs
-          node --test scripts/cloud-backup-tests.mjs
           node scripts/serve.mjs > /tmp/isis-flow-preview.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           for attempt in {1..30}; do curl --silent --fail "$APP_URL" > /dev/null && break || sleep 1; done
           for engine in chromium webkit; do
-            BROWSER_ENGINE="$engine" node scripts/cloud-backup-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/infrastructure-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/tutorial-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/update-smoke.mjs

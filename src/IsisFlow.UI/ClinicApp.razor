@@ -11,7 +11,10 @@
 else if (!unlocked)
 {
     <main class="lock-screen"><section class="lock-brand"><div class="wordmark">ISIS <em>Flow</em></div><p>ISIS VITALITÉ</p><h1>Seu cuidado.<br />Seu espaço.</h1><p>Uma rotina mais leve, com as informações da sua clínica protegidas neste dispositivo.</p></section><section class="lock-card"><span class="eyebrow">BEM-VINDA, CARLA</span><h2>@(exists ? "Desbloquear meu espaço" : "Prepare seu cofre local")</h2><p>@(exists ? "Digite sua senha mestra para continuar." : "Crie uma senha de pelo menos 12 caracteres. Guarde-a em local seguro, pois ela será necessária para restaurar seus backups.")</p><HelpGuide Context="vault" ShowTour="false" /><form @onsubmit="Unlock" @onsubmit:preventDefault><label>Senha mestra<input type="password" autocomplete="current-password" @bind="password" /></label>@if(!exists){<label>Confirmar senha<input type="password" autocomplete="new-password" @bind="confirmation" /></label>}<button class="primary" disabled="@busy">@(busy ? "Abrindo…" : exists ? "Desbloquear" : "Criar cofre")</button></form><p class="error" role="alert">@error</p><p class="muted">Dados locais e criptografados. Após preparar o acesso offline, você poderá usar o ISIS Flow sem internet.</p></section></main>
-    @if (!exists) { <CloudBackupPanel Restored="CloudRestored" /> }
+    @if (!exists)
+    {
+        <section class="panel">@RestoreBackupForm</section>
+    }
 }
 else
 {
@@ -20,7 +23,7 @@ else
 <div class="workspace"><header><button class="icon-button" aria-label="Recolher ou expandir menu" @onclick="() => collapsed = !collapsed">☰</button><label class="global-search"><span class="sr-only">Pesquisar pacientes</span><input placeholder="Buscar paciente por nome, CPF ou telefone" @bind="search" @bind:event="oninput" /></label><button class="subtle" @onclick="ToggleTheme">Tema</button><button class="subtle" @onclick="Lock">Bloquear</button></header><main>
 <UpdateNotice Busy="@(busy || editing is not null || documentTemplate is not null || stockBatch is not null || paymentEntry is not null || special is "mapping" or "photos")" />
 @if(error != ""){<div class="notice error" role="alert">@error<button @onclick='() => error = ""' aria-label="Fechar aviso">×</button></div>}
-@if(backupOverdue){<div class="notice"><span>Seu backup externo precisa de atenção. Intervalo configurado de @ClinicPreferences.BackupDays(State.Profile) dias.</span><button @onclick='()=>OpenSpecial("backup")'>Fazer backup</button></div>}
+@if(BackupDueToday){<div class="notice"><span>@(backupOverdue ? "Seu backup externo está atrasado." : "A cópia de hoje ainda está pendente.")</span><button @onclick='()=>OpenSpecial("backup")'>Fazer backup</button></div>}
 @if(message != ""){<div class="notice" role="status">@message</div>}
 <div class="page-heading"><div><span class="eyebrow">@ClinicClock.Today.ToString("dddd, dd 'de' MMMM")</span><h1>@Title</h1></div><div class="actions">@if(active is not null){<button class="primary" @onclick="NewEntry">Novo @active.Singular</button>}</div></div>
 <HelpGuide Context="@(active?.Store ?? (special == "" ? "home" : special))" />
@@ -30,9 +33,20 @@ else
 }
 else if(special == "backup")
 {
-    <CloudBackupPanel Unlocked="true" Restored="CloudRestored" />
     <section class="panel"><h2>Acesso sem internet</h2><p>@offlineStatus</p><p>Com internet disponível, prepare novamente os arquivos do aplicativo se o cache tiver sido removido. Os registros do cofre são preservados.</p><button disabled="@busy" @onclick="PrepareOffline">Preparar acesso offline</button></section>
-    <section class="panel"><h2>Uma cópia segura, fora deste dispositivo</h2><p>Salve o arquivo .isisbackup em Arquivos, iCloud Drive ou armazenamento externo. Ele inclui todos os registros, fotografias e documentos criptografados.</p><div class="actions"><button class="primary" @onclick="ExportBackup">Exportar backup</button><button @onclick="ConfirmBackup">Confirmar que salvei o arquivo</button></div><p class="muted">Último backup confirmado @lastBackup</p><hr /><h2>Restaurar backup</h2><InputFile OnChange="ReadBackup" accept=".isisbackup" /><label>Senha do backup<input type="password" @bind="backupPassword" /></label><button @onclick="PreviewBackup">Verificar arquivo</button>@if(backupPreview != ""){<p>@backupPreview</p><label>Digite RESTAURAR para substituir os dados locais<input @bind="restoreConfirmation" /></label><button class="danger" @onclick="RestoreBackup">Restaurar cofre</button>}<p>@storageInfo</p><p class="muted">A limpeza do navegador ou remoção do aplicativo pode apagar os dados locais. Mantenha uma cópia externa recente e sua senha em local seguro.</p></section>
+    <section class="panel">
+        <h2>Backup diário no iCloud Drive</h2>
+        <p>@(BackupDueToday ? "A cópia de hoje ainda está pendente." : "A cópia de hoje foi confirmada.")</p>
+        <p>Exporte o arquivo criptografado. No app Arquivos, mova-o para iCloud Drive → backup clinica e escolha Substituir para manter só a cópia mais recente. Crie a pasta na primeira vez. Se o download vier com um número no nome, renomeie-o para backup-clinica.isisbackup antes de mover.</p>
+        <div class="actions">
+            <button class="primary" disabled="@busy" @onclick="ExportBackup">Exportar backup</button>
+            <button disabled="@(busy || !backupExported)" @onclick="ConfirmBackup">Confirmar que salvei o arquivo</button>
+        </div>
+        <p class="muted">Data da última cópia confirmada @lastBackup</p>
+        <hr />
+        @RestoreBackupForm
+        <p>@storageInfo</p>
+    </section>
 }
 else if(special == "photos")
 {
@@ -110,3 +124,18 @@ else
 
 
 
+
+@code {
+    private RenderFragment RestoreBackupForm => @<div>
+        <h2>Restaurar backup</h2>
+        <InputFile OnChange="ReadBackup" accept=".isisbackup" />
+        <label>Senha do backup<input type="password" @bind="backupPassword" /></label>
+        <button disabled="@busy" @onclick="PreviewBackup">Verificar arquivo</button>
+        @if (backupPreview != "")
+        {
+            <p>@backupPreview</p>
+            <label>Digite RESTAURAR para substituir os dados locais<input @bind="restoreConfirmation" /></label>
+            <button class="danger" disabled="@busy" @onclick="RestoreBackup">Restaurar cofre</button>
+        }
+    </div>;
+}

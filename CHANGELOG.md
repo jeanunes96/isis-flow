@@ -6,7 +6,7 @@ Primeira versão com numeração visível. Em homologação; a disponibilidade e
 
 - Identificação da versão instalada e novidades acessíveis em todas as telas e offline.
 - Tour permanente e tutoriais por tela.
-- Backup privado diário e recuperação guiada implementados; exigem ativação do serviço Cloudflare.
+- Backup criptografado para iCloud Drive e restauração no primeiro acesso.
 - Melhorias de cache offline e confirmação de atualizações.
 
 O histórico anterior está nos commits Git, sem numeração pública retroativa.

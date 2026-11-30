@@ -11,7 +11,7 @@ public static class AppRelease
     {
         "Número da versão e novidades disponíveis em todas as telas, inclusive sem internet.",
         "Tour do sistema e ajuda específica em cada tela.",
-        "Backup diário privado e recuperação guiada, após ativação do serviço Cloudflare.",
+        "Backup criptografado para iCloud Drive e restauração no primeiro acesso.",
         "Melhorias no acesso offline e na confirmação das atualizações."
     });
 }

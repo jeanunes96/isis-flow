@@ -55,7 +55,10 @@ try {
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exportar backup', exact: true }).click();
   const download = await downloadPromise;
-  assert.ok(download.suggestedFilename().endsWith('.isisbackup'));
+  assert.equal(download.suggestedFilename(), 'backup-clinica.isisbackup');
+  await page.getByText('A cópia de hoje ainda está pendente.', { exact: true }).last().waitFor();
+  await page.getByRole('button', { name: 'Confirmar que salvei o arquivo', exact: true }).click();
+  await page.getByText('A cópia de hoje foi confirmada.', { exact: true }).waitFor();
   results.push('Exportação real de arquivo de backup');
   const backupPath = await download.path();
   await page.locator('input[type=file]').setInputFiles(backupPath);
@@ -75,6 +78,24 @@ try {
   await page.getByLabel('Senha mestra', { exact: true }).waitFor();
   assert.ok(!(await page.locator('body').innerText()).includes('Paciente Fictícia de Teste'));
   results.push('Bloqueio remove dados clínicos da tela');
+  const freshContext = await browser.newContext();
+  try {
+    const fresh = await freshContext.newPage();
+    await fresh.goto(url);
+    await fresh.getByRole('heading', { name: 'Restaurar backup', exact: true }).waitFor();
+    await fresh.locator('input[type=file]').setInputFiles(backupPath);
+    await fresh.getByLabel('Senha do backup', { exact: true }).fill('Ficticio-apenas-teste-2026!');
+    await fresh.getByRole('button', { name: 'Verificar arquivo', exact: true }).click();
+    await fresh.getByText(/^Backup de \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\./).waitFor();
+    await fresh.getByLabel('Digite RESTAURAR para substituir os dados locais').fill('RESTAURAR');
+    await fresh.getByRole('button', { name: 'Restaurar cofre', exact: true }).click();
+    await fresh.getByRole('button', { name: 'Desbloquear', exact: true }).waitFor();
+    await fresh.getByLabel('Senha mestra', { exact: true }).fill('Ficticio-apenas-teste-2026!');
+    await fresh.getByRole('button', { name: 'Desbloquear', exact: true }).click();
+    await fresh.getByRole('navigation').getByRole('button', { name: 'Pacientes', exact: true }).click();
+    await fresh.getByRole('cell', { name: /Paciente Fictícia de Teste/ }).waitFor();
+    results.push('Restauração de arquivo no primeiro acesso');
+  } finally { await freshContext.close(); }
   await page.evaluate(async () => {
     await Promise.race([navigator.serviceWorker.ready, new Promise((_, reject) => setTimeout(() => reject(new Error('Service Worker não foi instalado em 30 segundos.')), 30000))]);
     if (!navigator.serviceWorker.controller) await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
@@ -107,4 +128,3 @@ try {
   console.error(error);
   process.exitCode = 1;
 } finally { await browser.close(); if (ownedServer && !ownedServer.killed) ownedServer.kill(); }
-

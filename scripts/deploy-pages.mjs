@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { appendFile, access, readFile, writeFile, copyFile } from 'node:fs/promises';
+import { appendFile, access } from 'node:fs/promises';
 import path from 'node:path';
 
 const account = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -29,32 +29,7 @@ if (!current) {
 }
 if (!current || current.source) throw new Error('O projeto precisa ser Direct Upload, sem integração Git gerenciada pela Cloudflare.');
 if (current.production_branch !== 'main') throw new Error('A branch de produção do projeto existente precisa ser main.');
-const bucketName = 'isis-flow-private-backups';
-const bucketEndpoint = `https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/${bucketName}`;
-const apiHeaders = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-const bucket = await fetch(bucketEndpoint, { headers: apiHeaders });
-if (bucket.status === 404) {
-  const created = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets`, {
-    method: 'POST', headers: apiHeaders, body: JSON.stringify({ name: bucketName })
-  });
-  if (!created.ok) throw new Error(`Não foi possível criar o armazenamento privado (HTTP ${created.status}). Ative R2 e autorize Account / Workers R2 Storage / Edit no token existente.`);
-} else if (!bucket.ok) throw new Error(`Acesso R2 indisponível (HTTP ${bucket.status}). Ative R2 e autorize Account / Workers R2 Storage / Edit no token existente.`);
-const privacyChecks = await Promise.all(['managed', 'custom'].map(async kind => {
-  const response = await fetch(`${bucketEndpoint}/domains/${kind}`, { headers: apiHeaders });
-  const body = await response.json();
-  if (!response.ok || !body.success) throw new Error('Não foi possível verificar a privacidade do bucket R2. Publicação interrompida.');
-  return body.result;
-}));
-if (privacyChecks[0].enabled !== false || !Array.isArray(privacyChecks[1].domains) || privacyChecks[1].domains.some(domain => domain.enabled))
-  throw new Error('O bucket de backups precisa ter r2.dev e todos os domínios públicos desativados.');
-const owner = JSON.parse(await readFile('cloud/backup-owner.json', 'utf8'));
-if (!/^[a-f0-9]{64}$/.test(owner.keyHash)) throw new Error('Hash do código de recuperação inválido.');
-await copyFile('cloud/backup-worker.mjs', path.join(directory, '_worker.js'));
-await writeFile(path.join(directory, '_routes.json'), JSON.stringify({ version: 1, include: ['/api/backup', '/api/backup/*'], exclude: [] }));
-await writeFile('wrangler.backup.json', JSON.stringify({ name: projectName, pages_build_output_dir: directory,
-  compatibility_date: '2026-11-01', vars: { BACKUP_KEY_HASH: owner.keyHash },
-  r2_buckets: [{ binding: 'BACKUPS', bucket_name: bucketName }] }));
-wrangler(['pages', 'deploy', directory, '--config', 'wrangler.backup.json', '--project-name', projectName, '--branch', 'main', '--commit-hash', process.env.GITHUB_SHA, '--commit-dirty=false']);
+wrangler(['pages', 'deploy', directory, '--project-name', projectName, '--branch', 'main', '--commit-hash', process.env.GITHUB_SHA, '--commit-dirty=false']);
 current = await project();
 if (!current?.subdomain || !/^[a-z0-9-]+\.pages\.dev$/i.test(current.subdomain)) throw new Error('Cloudflare não retornou uma origem de produção válida.');
 const url = `https://${current.subdomain}/`;

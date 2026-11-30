@@ -8,7 +8,7 @@ Single professional, Carla Isis, ISIS VITALITÉ. Portuguese Brazilian interface,
 
 ## Architecture
 
-User-approved exception (2026-11-29): private Cloudflare R2 stores encrypted external backups through an authenticated Pages Function. Clinical work remains local/offline. No plaintext patient data or vault passwords may leave the device. Recovery uses a separate random code plus the vault password. Never commit recovery codes; only the SHA-256 verification hash is deployable.
+User-approved exception (2026-11-29): the professional may save encrypted backup files to her iCloud Drive using Files. Clinical work remains local/offline. No plaintext patient data or vault passwords may leave the device. Production hosting serves static files.
 
 .NET 10 standalone Blazor WebAssembly. Domain contains independent models and business rules. Application coordinates use cases. Infrastructure encapsulates IndexedDB, Web Crypto and backups. UI contains reusable components. Web bootstraps the app. Nullable types and async operations required. Use decimal for money and explicit rounding. Related operations must commit atomically and resist retries and concurrent tabs.
 

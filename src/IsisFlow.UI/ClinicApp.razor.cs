@@ -17,7 +17,8 @@ public partial class ClinicApp
     private ModuleSpec? active;
     private ClinicEntry? editing, patientHistory, stockBatch, documentTemplate;
     private string rectificationReason = "", stockReason = "", stockType = "Ajuste";
-    private bool backupOverdue = true;
+    private bool backupOverdue = true, backupExported;
+    private bool BackupDueToday => lastBackupAt is not { } saved || ClinicClock.InSaoPaulo(saved).Date != ClinicClock.Today;
     private DateTimeOffset? lastBackupAt;
     private decimal stockChange;
     private string backupJson = "", backupPassword = "", backupPreview = "", restoreConfirmation = "", storageInfo = "", reportStore = "FinancialTransactions";
@@ -73,8 +74,6 @@ public partial class ClinicApp
         await State.LoadAsync(); exists = unlocked = true;
         await JS.InvokeVoidAsync("isisUi.applyBrand", State.Profile?["accent"] ?? "");
         await State.Vault.SetIdleTimeoutAsync(ClinicPreferences.IdleMinutes(State.Profile));
-        await using var cloud = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/IsisFlow.Infrastructure/cloud-backup.js");
-        await cloud.InvokeVoidAsync("start");
         await ReadBackupMetadata();
         offlineStatus = await JS.InvokeAsync<string>("isisUi.offlineStatus");
     });
@@ -86,12 +85,12 @@ public partial class ClinicApp
         backupOverdue = !lastBackupAt.HasValue || DateTimeOffset.UtcNow - lastBackupAt.Value >= TimeSpan.FromDays(ClinicPreferences.BackupDays(State.Profile));
     }
     private async Task Lock() { await State.Vault.LockAsync(); await VaultLocked(); }
-    private async Task CloudRestored() { await VaultLocked(); exists = true; }
     [JSInvokable]
     public Task VaultLocked()
     {
         State.Clear(); unlocked = false; editing = patientHistory = stockBatch = documentTemplate = paymentEntry = quickPatient = contactPatient = null;
-        backupJson = backupPassword = search = filter = password = confirmation = "";
+        backupJson = backupPassword = backupPreview = restoreConfirmation = search = filter = password = confirmation = "";
+        backupExported = false;
         return InvokeAsync(StateHasChanged);
     }
     private void Navigate(ModuleSpec? module) { active = module; special = filter = error = message = search = ""; }
@@ -252,10 +251,23 @@ public partial class ClinicApp
         await State.Vault.CommitAsync([new("FinancialTransactions", entry.Id, entry), new("PaymentInstallments", payment.Id, payment)]);
         await State.LoadAsync(); paymentEntry = null; message = "Movimentação financeira registrada.";
     });
-    private Task ExportBackup() => Run(async () => { var content = await State.Vault.ExportBackupAsync(); await State.Vault.DownloadAsync($"isis-{ClinicClock.Today:yyyy-MM-dd}.isisbackup", content, "application/json"); message = "Arquivo disponibilizado. Confirme somente depois de salvá-lo fora do aplicativo."; });
-    private Task ConfirmBackup() => Run(async () => { await State.Vault.ConfirmBackupSavedAsync(); await ReadBackupMetadata(); message = "Confirmação registrada."; });
+    private Task ExportBackup() => Run(async () =>
+    {
+        backupExported = false;
+        var content = await State.Vault.ExportBackupAsync();
+        await State.Vault.DownloadAsync("backup-clinica.isisbackup", content, "application/json");
+        backupExported = true;
+        message = "Arquivo disponibilizado. Confirme após conferir a cópia no iCloud Drive.";
+    });
+    private Task ConfirmBackup() => Run(async () =>
+    {
+        await State.Vault.ConfirmBackupSavedAsync();
+        backupExported = false;
+        await ReadBackupMetadata();
+        message = "Confirmação registrada.";
+    });
     private Task ReadBackup(InputFileChangeEventArgs args) => Run(async () => { using var reader = new StreamReader(args.File.OpenReadStream(128 * 1024 * 1024)); backupJson = await reader.ReadToEndAsync(); backupPreview = ""; });
-    private Task PreviewBackup() => Run(async () => { var preview = await State.Vault.PreviewBackupAsync(backupJson, backupPassword); backupPreview = $"Backup de {preview.CreatedAt}. {preview.Records} registros. Versão {preview.SchemaVersion}."; });
+    private Task PreviewBackup() => Run(async () => { var preview = await State.Vault.PreviewBackupAsync(backupJson, backupPassword); backupPreview = $"Backup de {ClinicClock.InSaoPaulo(DateTimeOffset.Parse(preview.CreatedAt, CultureInfo.InvariantCulture)):dd/MM/yyyy HH:mm}. {preview.Records} registros. Versão {preview.SchemaVersion}."; });
     private Task RestoreBackup() => Run(async () => { await State.Vault.RestoreBackupAsync(backupJson, backupPassword, restoreConfirmation); await VaultLocked(); exists = true; });
     private void PrepareDocument(ClinicEntry template)
     {

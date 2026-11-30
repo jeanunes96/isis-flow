@@ -52,4 +52,4 @@ A execução GitHub Actions 46318445991, de 29/11/2026, passou integralmente e p
 
 ## Backup privado diário (29/11/2026)
 
-Seis testes do serviço passaram: autenticação, indisponibilidade segura, integridade, limite de tamanho, retenção e metadados restauráveis. O fluxo de navegador passou em Chromium e WebKit com armazenamento remoto simulado: ativação, deduplicação no mesmo dia, envio no dia seguinte, falha/repetição, espera offline, restauração em aparelho vazio, senha/código incorretos e preservação obrigatória do cofre atual antes da substituição. Os testes não equivalem à comprovação de upload no R2 real. Execute node --test scripts/cloud-backup-tests.mjs e node scripts/cloud-backup-smoke.mjs.
+A substituição do arquivo e a sincronização no iCloud Drive exigem validação no iPad físico.
