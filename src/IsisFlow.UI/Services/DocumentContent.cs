@@ -21,7 +21,10 @@ public static class DocumentContent
     public static string Resolve(string body, string patient, string cpf, string professional, DateTime date) =>
         Resolve(body, new Dictionary<string, string>
         {
-            ["paciente"] = patient, ["cpf"] = cpf, ["profissional"] = professional, ["data"] = date.ToString("dd/MM/yyyy")
+            ["paciente"] = patient,
+            ["cpf"] = cpf,
+            ["profissional"] = professional,
+            ["data"] = date.ToString("dd/MM/yyyy")
         });
 
     public static string Resolve(string body, IReadOnlyDictionary<string, string> fields) =>
