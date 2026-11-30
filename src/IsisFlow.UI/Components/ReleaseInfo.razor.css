@@ -1,0 +1,8 @@
+.release-info { background: #fff5f7; color: #512b3b; border-bottom: 1px solid #e5cbd4; font-size: .875rem; }
+summary { min-height: 44px; padding: 12px 20px; cursor: pointer; box-sizing: border-box; }
+summary span { margin-left: 12px; text-decoration: underline; }
+summary:focus-visible { outline: 3px solid #9c3459; outline-offset: -3px; }
+section { max-width: 760px; padding: 0 24px 16px; }
+h2 { font-size: 1.1rem; }
+li { margin-bottom: 8px; }
+@media (max-width: 480px) { summary { padding-inline: 12px; } section { padding-inline: 16px; } }
