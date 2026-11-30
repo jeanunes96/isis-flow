@@ -4,6 +4,21 @@
 <div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true"><div class="section-heading"><h2>@Patient["name"]</h2><button @onclick="Closed">Fechar</button></div>
 <HelpGuide Context="history" ShowTour="false" /><p>@Patient["phone"] · @Patient["email"]</p>
 <div class="actions">@foreach(var tab in Tabs){<button class="@(tab.Store==selected ? "primary" : "")" @onclick="()=>selected=tab.Store">@tab.Label</button>}</div>
+@if (UseTemplate.HasDelegate && (selected is "SignedDocuments" or "AnamnesisResponses"))
+{
+    <section class="history-item">
+        <h3>@(selected == "SignedDocuments" ? "Gerar documento" : "Preencher anamnese")</h3>
+        @foreach (var template in State.Rows(selected == "SignedDocuments" ? "ConsentTemplates" : "AnamnesisTemplates")
+            .Where(row => row["status"] == "Aprovado").OrderBy(row => row["name"]))
+        {
+            <button @onclick="() => UseTemplate.InvokeAsync(template)">@template["name"]</button>
+        }
+        @if (!State.Rows(selected == "SignedDocuments" ? "ConsentTemplates" : "AnamnesisTemplates").Any(row => row["status"] == "Aprovado"))
+        {
+            <p class="muted">Aprove um modelo na biblioteca de documentos para usá-lo aqui.</p>
+        }
+    </section>
+}
 @foreach(var row in State.Rows(selected).Where(r=>r["patient"]==Patient.Id).OrderByDescending(r=>r.CreatedAt))
 {
     <article class="history-item"><strong>@(row["name"]!="" ? row["name"] : ClinicClock.InSaoPaulo(row.CreatedAt).ToString("dd/MM/yyyy HH:mm"))</strong>
@@ -31,6 +46,7 @@
     [Parameter, EditorRequired] public ClinicEntry Patient { get; set; }=default!;
     [Parameter] public EventCallback Closed { get; set; }
     [Parameter] public EventCallback Export { get; set; }
+    [Parameter] public EventCallback<ClinicEntry> UseTemplate { get; set; }
     private string selected="ClinicalRecords",feedback="";
     private static readonly (string Store,string Label)[] Tabs=[("ClinicalRecords","Prontuário"),("Appointments","Agenda"),("FinancialTransactions","Financeiro"),("AnamnesisResponses","Anamnese"),("SignedDocuments","Documentos")];
     private async Task Verify(ClinicEntry document)

@@ -1,0 +1,60 @@
+<label>Nome do modelo<input @bind='Entry["name"]' /></label>
+@if (!Anamnesis)
+{
+    <div class="form-grid">
+        <label>Categoria<input @bind='Entry["category"]' /></label>
+        <label>Quando usar<input @bind='Entry["usage"]' /></label>
+    </div>
+    <label>Descrição<textarea rows="2" @bind='Entry["description"]'></textarea></label>
+    <fieldset>
+        <legend>Inserir campo automático no fim do texto</legend>
+        <div class="actions">
+            @foreach (var (label, token) in DocumentContent.Fields)
+            {
+                <button @onclick="() => InsertField(token)">@label</button>
+            }
+        </div>
+    </fieldset>
+    <label>Texto com variáveis {paciente}, {cpf}, {profissional}, {data}<textarea rows="12" @bind='Entry["body"]' @bind:event="oninput"></textarea></label>
+}
+else
+{
+    <fieldset>
+        <legend>Perguntas da anamnese</legend>
+        @for (var index = 0; index < Questions.Count; index++)
+        {
+            var question = Questions[index];
+            <div class="history-item" @key="question">
+                <label>Pergunta @(index + 1)<input @bind="question.Label" @bind:after="UpdateQuestions" /></label>
+                <label>Tipo de resposta<select @bind="question.YesNo" @bind:after="UpdateQuestions"><option value="false">Texto</option><option value="true">Sim ou não com detalhes</option></select></label>
+                <button @onclick="() => RemoveQuestion(question)">Remover pergunta</button>
+            </div>
+        }
+        <button @onclick="AddQuestion">Adicionar pergunta</button>
+    </fieldset>
+}
+<label>Revisão profissional<select @bind='Entry["status"]'><option>Aguardando revisão</option><option>Aprovado</option></select></label>
+
+@code {
+    [Parameter, EditorRequired] public ClinicEntry Entry { get; set; } = default!;
+    [Parameter] public bool Anamnesis { get; set; }
+    private List<QuestionDraft> Questions { get; set; } = [];
+    private sealed class QuestionDraft(string label, bool yesNo)
+    {
+        public string Label { get; set; } = label;
+        public bool YesNo { get; set; } = yesNo;
+    }
+    protected override void OnInitialized() => Questions = DocumentContent.ParseQuestions(Entry["questions"])
+        .Select(question => new QuestionDraft(question.Label, question.YesNo)).ToList();
+    private void InsertField(string token) =>
+        Entry["body"] += (Entry["body"] == "" || char.IsWhiteSpace(Entry["body"][^1]) ? "" : " ") + "{" + token + "}";
+    private void AddQuestion() => Questions.Add(new QuestionDraft("", false));
+    private void RemoveQuestion(QuestionDraft question)
+    {
+        Questions.Remove(question);
+        UpdateQuestions();
+    }
+    private void UpdateQuestions() => Entry["questions"] = string.Join("\n", Questions
+        .Where(question => !string.IsNullOrWhiteSpace(question.Label))
+        .Select(question => question.Label.Trim() + (question.YesNo ? "|simnao" : "")));
+}

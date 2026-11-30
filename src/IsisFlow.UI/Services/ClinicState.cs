@@ -64,6 +64,8 @@ public sealed class ClinicState(IJSRuntime js)
     }
     public void Validate(string store, ClinicEntry entry)
     {
+        if (store == "ConsentTemplates" && entry["status"] == "Aprovado" && entry["body"].Contains("[preencher]", StringComparison.OrdinalIgnoreCase))
+            throw new DomainException("Preencha todos os campos marcados no rascunho antes de aprovar o modelo.");
         if (store == "Quotes") QuoteCalculation.ValidateAndApply(entry);
         if (store == "Settings") { Branding.ValidateAccent(entry["accent"]); ClinicPreferences.Validate(entry); }
         var module = Modules.All.SingleOrDefault(item => item.Store == store);

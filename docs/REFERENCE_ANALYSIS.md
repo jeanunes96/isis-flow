@@ -12,6 +12,8 @@ Pacientes apresenta busca por nome, e-mail ou telefone e filtros de status. O fo
 
 Documentos separa modelos de documentos e templates de anamnese. Oferece filtros por tipo, template digital e upload PDF. A orientação visível vincula assinatura e preenchimento à ficha do paciente, com variáveis do paciente e campos de assinatura.
 
+Em 30/11/2026, a página e os editores foram revisitados na sessão autenticada do Chrome. O editor digital apresenta categoria, descrição, indicação de uso e botões de campos automáticos. O editor de anamnese apresenta edição por pergunta. A biblioteca de modelos prontos abre a seleção no editor e reúne 23 temas em Harmonização, Estética, Odontologia e Tricologia. O ISIS Flow usa esses temas com redação própria e aprovação profissional. O posicionamento sobre PDFs e o envio para assinatura são fluxos distintos do editor digital.
+
 ## Matriz de adaptação
 
 | Referência observada | ISIS Flow planejado | Simplificação |

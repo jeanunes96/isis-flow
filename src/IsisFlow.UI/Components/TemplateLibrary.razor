@@ -1,0 +1,74 @@
+@inject ClinicState State
+
+<section class="panel" aria-label="Biblioteca de modelos">
+    <div class="actions">
+        <button class="@(Store == "ConsentTemplates" ? "primary" : "")" aria-pressed="@(Store == "ConsentTemplates")" @onclick='() => SelectStore.InvokeAsync("ConsentTemplates")'>Modelos de documentos</button>
+        <button class="@(Store == "AnamnesisTemplates" ? "primary" : "")" aria-pressed="@(Store == "AnamnesisTemplates")" @onclick='() => SelectStore.InvokeAsync("AnamnesisTemplates")'>Templates de anamnese</button>
+    </div>
+    <div class="form-grid">
+        <label>Buscar modelo<input type="search" @bind="query" @bind:event="oninput" /></label>
+        <label>Situação<select @bind="status"><option value="">Modelos atuais</option><option>Aprovado</option><option>Aguardando revisão</option><option>Versão anterior</option></select></label>
+        @if (Store == "ConsentTemplates")
+        {
+            <label>Categoria<select @bind="libraryCategory"><option value="">Todas</option>@foreach (var item in Categories){<option>@item</option>}</select></label>
+        }
+    </div>
+    <div class="actions"><button aria-expanded="@showCatalog" @onclick="() => showCatalog = !showCatalog">Modelos prontos</button></div>
+    @if (showCatalog)
+    {
+        <section class="history-item" aria-label="Catálogo de modelos prontos">
+            <h3>Escolha um modelo para editar</h3>
+            <p class="muted">Cada modelo abre como rascunho para revisão profissional.</p>
+            @if (Store == "ConsentTemplates")
+            {
+                <label>Categoria do catálogo<select @bind="catalogCategory">@foreach (var item in Categories){<option>@item</option>}</select></label>
+            }
+            @foreach (var template in Catalog.Where(row => Store == "AnamnesisTemplates" || row["category"] == catalogCategory))
+            {
+                <div class="section-heading history-item" @key="template.Id"><strong>@template["name"]</strong><button @onclick="() => StartDraft.InvokeAsync(template)">Usar modelo</button></div>
+            }
+        </section>
+    }
+    @if (Rows.Count == 0)
+    {
+        <p class="empty">Nenhum modelo para os filtros selecionados.</p>
+    }
+    @foreach (var row in Rows)
+    {
+        <article class="history-item" @key="row.Id">
+            <div class="section-heading">
+                <div><strong>@row["name"]</strong><p class="muted">@row["category"] · Versão @Math.Max(1, row.Number("version")) · @row["status"]</p></div>
+                <div class="actions">
+                    @if (row["status"] != "Versão anterior")
+                    {
+                        <button @onclick="() => Edit.InvokeAsync(row)">Editar</button>
+                    }
+                    @if (row["status"] == "Aprovado")
+                    {
+                        <button class="primary" @onclick="() => Fill.InvokeAsync(row)">Preencher</button>
+                    }
+                </div>
+            </div>
+        </article>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Store { get; set; } = "";
+    [Parameter] public EventCallback<string> SelectStore { get; set; }
+    [Parameter] public EventCallback<ClinicEntry> Edit { get; set; }
+    [Parameter] public EventCallback<ClinicEntry> Fill { get; set; }
+    [Parameter] public EventCallback<ClinicEntry> StartDraft { get; set; }
+    private string query = "", status = "";
+    private bool showCatalog;
+    private string libraryCategory = "", catalogCategory = "Harmonização";
+    private List<ClinicEntry> Catalog = [];
+    private string[] Categories => Catalog.Select(row => row["category"])
+        .Concat(State.Rows(Store).Select(row => row["category"])).Where(value => value != "").Distinct().ToArray();
+    protected override void OnInitialized() => Catalog = Store == "AnamnesisTemplates" ? [StandardTemplates.Anamnesis()] : StandardTemplates.DocumentCatalog().ToList();
+    private List<ClinicEntry> Rows => State.Rows(Store)
+        .Where(row => row["name"].Contains(query.Trim(), StringComparison.CurrentCultureIgnoreCase)
+            && (libraryCategory == "" || row["category"] == libraryCategory)
+            && (status == "" ? row["status"] != "Versão anterior" : row["status"] == status))
+        .OrderBy(row => row["name"]).ThenByDescending(row => row.Number("version")).ToList();
+}

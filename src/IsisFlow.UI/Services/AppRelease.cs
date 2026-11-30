@@ -9,9 +9,8 @@ public static class AppRelease
     public static DateOnly Date { get; } = DateOnly.ParseExact(Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(item => item.Key == "ReleaseDate").Value!, "yyyy-MM-dd");
     public static IReadOnlyList<string> Changes { get; } = Array.AsReadOnly(new[]
     {
-        "Número da versão e novidades disponíveis em todas as telas, inclusive sem internet.",
-        "Tour do sistema e ajuda específica em cada tela.",
-        "Backup criptografado para iCloud Drive e restauração no primeiro acesso.",
-        "Melhorias no acesso offline e na confirmação das atualizações."
+        "Biblioteca de documentos e anamneses com modelos prontos, pesquisa e filtros.",
+        "Editor de documentos com campos automáticos e editor visual de perguntas.",
+        "Preenchimento de modelos aprovados diretamente no histórico do paciente."
     });
 }

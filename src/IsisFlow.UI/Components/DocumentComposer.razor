@@ -8,7 +8,8 @@
 <HelpGuide Context="signing" ShowTour="false" />
 @if (!prepared)
 {
-    <label>Paciente<select @bind="patientId"><option value="">Selecionar paciente</option>@foreach (var patient in State.Rows("Patients").Where(row => row["status"] != "Arquivado")){<option value="@patient.Id">@patient["name"]</option>}</select></label>
+    <label for="document-patient">Paciente</label>
+    <select id="document-patient" @bind="patientId"><option value="">Selecionar paciente</option>@foreach (var patient in State.Rows("Patients").Where(row => row["status"] != "Arquivado")){<option value="@patient.Id">@patient["name"]</option>}</select>
     <label>Profissional responsável<input @bind="professional" /></label>
     @if (IsAnamnesis)
     {
@@ -84,12 +85,22 @@ else
     {
         error = "";
         var patient = State.Rows("Patients").SingleOrDefault(row => row.Id == patientId);
-        if (patient is null || string.IsNullOrWhiteSpace(professional)) { error = "Selecione o paciente e identifique a profissional."; return; }
+        if (patient is null || patient["status"] == "Arquivado" || string.IsNullOrWhiteSpace(professional)) { error = "Selecione um paciente ativo e identifique a profissional."; return; }
         if (Template["status"] != "Aprovado") { error = "O modelo deve ser aprovado pela profissional."; return; }
         if (IsAnamnesis && questions.Any(question => string.IsNullOrWhiteSpace(answers[question.Id]))) { error = "Responda todas as perguntas. Use Não informado quando aplicável."; return; }
         patientName = patient["name"]; patientCpf = patient["cpf"];
         var source = IsAnamnesis ? DocumentContent.AnswerText(questions, answers, details) : body;
-        resolvedBody = DocumentContent.Resolve(source, patientName, patientCpf, professional, ClinicClock.Today);
+        var today = ClinicClock.Today;
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+        resolvedBody = IsAnamnesis ? source : DocumentContent.Resolve(source, new Dictionary<string, string>
+        {
+            ["paciente"] = patientName, ["primeironome"] = patientName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "",
+            ["cpf"] = patientCpf, ["rg"] = patient["rg"], ["telefone"] = patient["phone"], ["email"] = patient["email"],
+            ["endereco"] = patient["address"], ["nascimento"] = DateOnly.TryParse(patient["birth"], out var birth) ? birth.ToString("dd/MM/yyyy", culture) : "",
+            ["profissional"] = professional, ["clinica"] = State.ClinicName, ["enderecoclinica"] = State.Profile?["address"] ?? "",
+            ["telefoneclinica"] = State.Profile?["phone"] ?? "", ["data"] = today.ToString("dd/MM/yyyy", culture),
+            ["dataextenso"] = today.ToString("d 'de' MMMM 'de' yyyy", culture)
+        });
         if (string.IsNullOrWhiteSpace(resolvedBody)) { error = "Preencha o conteúdo do documento."; return; }
         prepared = initializeSignatures = true;
     }

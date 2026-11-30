@@ -2,6 +2,50 @@
 
 public static class StandardTemplates
 {
+    public static IEnumerable<ClinicEntry> DocumentCatalog()
+    {
+        var groups = new (string Category, string[] Topics)[]
+        {
+            ("Harmonização", ["Consentimento · Harmonização facial", "Consentimento · Toxina botulínica", "Consentimento · Preenchimento com ácido hialurônico", "Consentimento · Harmonização corporal", "Autorização de uso de imagem", "Termo de ciência e responsabilidade", "Cuidados após preenchimento com ácido hialurônico", "Cuidados após toxina botulínica", "Cuidados após bioestimulador de colágeno"]),
+            ("Estética", ["Consentimento · Procedimentos estéticos", "Consentimento · Peeling químico"]),
+            ("Odontologia", ["Consentimento · Tratamento odontológico", "Consentimento · Clareamento dental"]),
+            ("Tricologia", ["Consentimento · Tratamento capilar", "Consentimento · Microagulhamento e drug delivery capilar", "Consentimento · Intradermoterapia capilar", "Consentimento · PRP capilar", "Consentimento · Fotobiomodulação capilar", "Termo de ciência · Minoxidil tópico ou oral", "Alinhamento de expectativas em tricologia", "Autorização de uso de imagem · Tricologia", "Cuidados após procedimento capilar", "Cuidados capilares domiciliares"])
+        };
+        var existing = Consents().ToDictionary(row => row["name"]);
+        foreach (var (category, topics) in groups)
+        {
+            foreach (var topic in topics)
+            {
+                var draft = existing.GetValueOrDefault(topic)?.Copy() ?? Draft(topic);
+                draft["category"] = category;
+                if (draft["body"] == "") draft["body"] = CatalogBody(topic);
+                yield return draft;
+            }
+        }
+        foreach (var draft in existing.Values.Where(row => !groups.Any(group => group.Topics.Contains(row["name"]))))
+        {
+            draft["category"] = "Outros modelos";
+            yield return draft;
+        }
+    }
+
+    private static string CatalogBody(string topic)
+    {
+        var sections = topic switch
+        {
+            _ when topic.StartsWith("Cuidados", StringComparison.Ordinal) =>
+                "Cuidados individualizados e respectivos prazos: [preencher]\nAtividades a evitar e até quando: [preencher]\nQuando e como contatar a clínica: [preencher]\nRetorno combinado: [preencher]",
+            _ when topic.StartsWith("Autorização", StringComparison.Ordinal) =>
+                "Imagens abrangidas e finalidade autorizada: [preencher]\nIdentificação, canais e período de uso: [preencher]\nForma de recusar ou revogar a divulgação futura: [preencher]",
+            _ when topic.StartsWith("Alinhamento", StringComparison.Ordinal) =>
+                "Objetivos relatados pelo paciente: [preencher]\nPossibilidades e limitações discutidas: [preencher]\nCritérios e prazo de reavaliação: [preencher]",
+            _ when topic.StartsWith("Termo de ciência", StringComparison.Ordinal) =>
+                "Informações discutidas e dúvidas esclarecidas: [preencher]\nResponsabilidades e acompanhamento acordados: [preencher]\nCanal de contato da clínica: [preencher]",
+            _ => "Recebi explicações sobre o atendimento proposto. Pude perguntar, discutir alternativas e decidir se desejo prosseguir. A decisão registrada abaixo se refere ao plano individual descrito neste documento.\n\nProcedimento e objetivo individualizado: [preencher]\nBenefícios esperados, limites e alternativas: [preencher]\nRiscos relevantes e cuidados aplicáveis: [preencher]\nDúvidas esclarecidas e decisão do paciente: [preencher]"
+        };
+        return $"{topic}\n\nPaciente: {{paciente}} · CPF: {{cpf}}\nProfissional: {{profissional}} · Data: {{data}}\n\n{sections}";
+    }
+
     public static ClinicEntry Anamnesis()
     {
         var template = Draft("Anamnese facial");

@@ -107,12 +107,24 @@ try {
     await nav('Acompanhamento'); await page.getByText('Plano fictício', { exact: false }).waitFor();
     passed.push('Orçamento com quantidade, desconto, parcelas e conversão em plano');
 
-    await nav('Documentos'); await button('Novo modelo de documento').click();
+    await nav('Documentos');
+    await button('Modelos prontos').click();
+    await page.getByLabel('Categoria do catálogo').selectOption('Tricologia');
+    const readyTemplate = page.getByRole('region', { name: 'Catálogo de modelos prontos' })
+      .locator('.section-heading').filter({ hasText: 'Cuidados capilares domiciliares' });
+    await readyTemplate.getByRole('button', { name: 'Usar modelo' }).click();
+    assert.equal(await dialog().getByLabel('Nome do modelo').inputValue(), 'Cuidados capilares domiciliares');
+    assert.equal(await dialog().getByLabel('Revisão profissional').inputValue(), 'Aguardando revisão');
+    await dialog().getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await button('Novo modelo de documento').click();
     await fill('Nome do modelo', 'Consentimento Fictício');
     await fill('Texto com variáveis', 'Documento apenas de teste para {paciente}, profissional {profissional}, em {data}.');
     await select('Revisão profissional', 'Aprovado'); await save();
-    await button('Preencher').click();
-    await select('Paciente', 'Paciente Clínica Fictícia');
+    await nav('Pacientes'); await button('Histórico').click();
+    await dialog().getByRole('button', { name: 'Documentos', exact: true }).click();
+    await dialog().getByRole('button', { name: 'Consentimento Fictício', exact: true }).click();
+    const selectedPatient = await dialog().getByLabel('Paciente', { exact: true }).evaluate(select => select.selectedOptions[0]?.textContent);
+    assert.equal(selectedPatient, 'Paciente Clínica Fictícia');
     await button('Revisar conteúdo para assinatura').click();
     await page.locator('#patient-document-signature').scrollIntoViewIfNeeded();
     await stroke(page.locator('#patient-document-signature'));

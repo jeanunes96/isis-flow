@@ -75,6 +75,10 @@ Testes de componentes e regras abrangem vinculação dos formulários, escape de
 
 Tour interativo de 19 etapas, instruções específicas para todas as áreas e ajuda em formulários, histórico e assinaturas. Três testes de componentes e três cenários de navegador por engine passaram, incluindo reinício e preservação de rascunhos. Conteúdo local disponível offline após preparação do cache.
 
+## Biblioteca de templates
+
+Documentos e anamneses têm uma biblioteca com pesquisa, filtros e acesso ao editor. O catálogo reúne os 23 temas observados na referência e os modelos locais anteriores. Cada seleção abre um rascunho editável. Modelos aprovados podem ser preenchidos diretamente no histórico do paciente. O editor digital insere campos automáticos, e o editor de anamnese permite montar perguntas de texto ou sim/não. Posicionamento de campos sobre PDF e assinatura remota permanecem fora desta implementação.
+
 ## Backup diário no iCloud Drive
 
 A cópia criptografada usa nome fixo e traz a data de criação. A restauração está disponível no primeiro acesso. A gravação e a substituição são feitas no app Arquivos. A sincronização ainda requer validação no iPad físico. Consulte DAILY_BACKUP.md.

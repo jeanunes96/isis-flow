@@ -121,7 +121,6 @@ public partial class ClinicApp
         foreach (var field in active!.Fields.Where(f => f.Type == "select")) editing[field.Key] = field.Options?.FirstOrDefault() ?? "";
         editing["date"] = active.Store == "Appointments" ? ClinicClock.Now.ToString("yyyy-MM-ddTHH:mm") : ClinicClock.Today.ToString("yyyy-MM-dd");
         editing["duration"] = "30"; editing["installments"] = "1"; editing["splitCount"] = "1"; editing["professional"] = State.Professional;
-        if (active.Store == "AnamnesisTemplates") editing["questions"] = StandardTemplates.Anamnesis()["questions"];
     }
     private void Edit(ClinicEntry entry) { editing = entry.Copy(); rectifying = active?.Store == "ClinicalRecords" && entry["status"] == "Finalizado"; rectificationReason = ""; error = ""; }
     private void CloseEditor() { editing = quickPatient = null; error = ""; }
@@ -209,7 +208,20 @@ public partial class ClinicApp
         }
         editing = null; message = "Registro salvo no cofre local.";
     });
+    private void OpenTemplateLibrary(string store) => Navigate(Modules.All.Single(module => module.Store == store));
+    private void StartTemplateDraft(ClinicEntry template)
+    {
+        NewEntry();
+        foreach (var field in template.Fields) editing![field.Key] = field.Value;
+    }
     private void OpenPatient(ClinicEntry patient) { patientHistory = patient; search = ""; }
+    private void UsePatientTemplate(ClinicEntry template)
+    {
+        PrepareDocument(template);
+        if (documentTemplate is null || patientHistory is null) return;
+        documentInitialPatient = patientHistory.Id;
+        patientHistory = null;
+    }
     private Task ExportPatient() => Run(async () =>
     {
         var patient = patientHistory!;
@@ -290,15 +302,6 @@ public partial class ClinicApp
         documentTemplate = null;
         message = "Documento assinado e histórico de respostas salvos no cofre local.";
     }
-    private Task InstallTemplates() => Run(async () =>
-    {
-        var store = active!.Store;
-        var candidates = store == "AnamnesisTemplates" ? new[] { StandardTemplates.Anamnesis() } : StandardTemplates.Consents();
-        var changes = candidates.Where(template => !State.Rows(store).Any(existing => existing["name"] == template["name"]))
-            .Select(template => new VaultMutation(store, template.Id, template)).ToArray();
-        if (changes.Length > 0) await State.Vault.CommitAsync(changes);
-        await State.LoadAsync(); message = "Modelos adicionados como rascunhos. Revise e adapte cada modelo antes de aprovar seu uso.";
-    });
     private IEnumerable<ClinicEntry> FilterPeriod(IEnumerable<ClinicEntry> rows) => rows.Where(row => !DateTime.TryParse(row["date"], out var date) || date.Date >= periodFrom.Date && date.Date <= periodTo.Date);
     private Task ExportCsv() => Run(async () =>
     {
