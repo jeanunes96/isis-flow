@@ -102,7 +102,7 @@ else
 }
 @if(unlocked && documentTemplate is not null)
 {
-<DocumentComposer Template="documentTemplate" InitialPatient="documentInitialPatient" Cancel="() => documentTemplate = null" Saved="DocumentSaved" />
+<DocumentComposer Template="documentTemplate" InitialPatient="@documentInitialPatient" Cancel="() => documentTemplate = null" Saved="DocumentSaved" />
 }
 @if(unlocked && paymentEntry is not null)
 {
