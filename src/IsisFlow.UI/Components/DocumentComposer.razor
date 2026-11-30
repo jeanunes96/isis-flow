@@ -9,7 +9,13 @@
 @if (!prepared)
 {
     <label for="document-patient">Paciente</label>
-    <select id="document-patient" @bind="patientId"><option value="">Selecionar paciente</option>@foreach (var patient in State.Rows("Patients").Where(row => row["status"] != "Arquivado")){<option value="@patient.Id">@patient["name"]</option>}</select>
+    <select id="document-patient" @onchange="e => patientId = e.Value?.ToString() ?? string.Empty">
+        <option value="" selected="@(patientId == "")">Selecionar paciente</option>
+        @foreach (var patient in State.Rows("Patients").Where(row => row["status"] != "Arquivado"))
+        {
+            <option value="@patient.Id" selected="@(patient.Id == patientId)">@patient["name"]</option>
+        }
+    </select>
     <label>Profissional responsável<input @bind="professional" /></label>
     @if (IsAnamnesis)
     {
