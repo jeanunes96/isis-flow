@@ -51,7 +51,7 @@ public sealed class ComponentTests : TestContext
         var patient = new ClinicEntry(); patient["name"] = "Paciente fictícia";
         state.Data["Patients"] = [patient];
         var appointment = new ClinicEntry(); appointment["patient"] = patient.Id;
-        appointment["date"] = DateTime.Today.ToString("yyyy-MM-dd") + "T10:00"; appointment["status"] = "Agendado";
+        appointment["date"] = ClinicClock.Today.ToString("yyyy-MM-dd") + "T10:00"; appointment["status"] = "Agendado";
         state.Data["Appointments"] = [appointment];
         ClinicEntry? selected = null;
         var component = RenderComponent<AgendaCalendar>(parameters => parameters.Add(part => part.Selected, row => selected = row));
