@@ -96,10 +96,12 @@ try {
     await fresh.getByRole('cell', { name: /Paciente Fictícia de Teste/ }).waitFor();
     results.push('Restauração de arquivo no primeiro acesso');
   } finally { await freshContext.close(); }
-  await page.evaluate(async () => {
-    await Promise.race([navigator.serviceWorker.ready, new Promise((_, reject) => setTimeout(() => reject(new Error('Service Worker não foi instalado em 30 segundos.')), 30000))]);
-    if (!navigator.serviceWorker.controller) await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
-  });
+  await page.evaluate(() => Promise.race([
+    navigator.serviceWorker.ready.then(() => true),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Service Worker não foi instalado em 30 segundos.')), 30000))
+  ]));
+  if (!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))) await page.reload();
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 30000 });
   const offlineStatus = await page.evaluate(() => window.isisUi.offlineStatus());
   assert.equal(offlineStatus, 'Pronto para uso offline');
   if (ownedServer) {
