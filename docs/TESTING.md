@@ -2,6 +2,8 @@
 
 ## Incremento 0.4.0 — 30/11/2026
 
+Publicação confirmada: [pipeline 46558607078](https://github.com/jeanunes96/isis-flow/actions/runs/46558607078), commit e48626bda5982b8126e620b28fce2df617df219c. A matriz completa da CI e o teste de PWA/offline da produção passaram. A suíte adicional `documents-smoke.mjs` passou nos dois navegadores diretamente em https://isis-flow.pages.dev/, usando contextos descartáveis e dados fictícios. Verificação HTTPS aprovou a integridade de 73 arquivos offline.
+
 - Build Release e 75 testes .NET aprovados (14 Domain, 3 Application, 58 componentes/regras).
 - 18 verificações de estrutura e vínculos de backup aprovadas, incluindo as novas perguntas de anamnese.
 - Chromium/WebKit: catálogo por categoria, dez anamneses e 114 perguntas da ficha capilar, importação real de texto de Word/PDF, rejeição de PDF inválido sem perder o texto, lista numerada salva/reaberta, múltipla escolha, declaração e reordenação persistidas, prévia que não grava respostas.

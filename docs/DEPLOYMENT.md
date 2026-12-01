@@ -2,8 +2,11 @@
 
 Produção: https://isis-flow.pages.dev/
 Repositório privado: https://github.com/jeanunes96/isis-flow
-Execução validada: https://github.com/jeanunes96/isis-flow/actions/runs/46318445991
-Commit publicado: 589836abbd9a7f401da5b6d6c49524934baced74
+Versão publicada: 0.4.0 (30/11/2026).
+Execução validada: https://github.com/jeanunes96/isis-flow/actions/runs/46558607078
+Commit publicado: e48626bda5982b8126e620b28fce2df617df219c
+
+A entrega atual passou por 75 testes .NET, 18 verificações de backup, auditorias e matriz Chromium/WebKit. Documentos, importação PDF/Word, anamnese e assinatura foram verificados também na URL pública com dados fictícios. HTTPS confirmou integridade de 73 arquivos offline. Os relatos da primeira publicação abaixo são históricos.
 
 O GitHub Actions executa a validação completa antes de publicar. A execução de 29/11/2026 aprovou 72 testes .NET, auditorias, validação de backup e matriz Chromium/WebKit, incluindo tutoriais, offline, restauração, atualizações e fluxos clínicos. O projeto isis-flow foi criado automaticamente pelo Wrangler 4.169.1 em modo Direct Upload. A etapa HTTPS verificou página inicial, manifesto e Service Worker.
 

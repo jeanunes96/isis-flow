@@ -6,7 +6,7 @@ Atualizado em 30/11/2026. Desenvolvimento em andamento. Nenhum módulo está dec
 
 Biblioteca com abas e catálogo modal por categoria; editor amplo com metadados e campos automáticos laterais; lista numerada persistida; importação de texto de PDF/Word totalmente local; dez fichas originais de anamnese com 16 tipos de resposta, duplicação, ordenação, remoção confirmada e prévia. Menu lateral agrupado e ajuda atualizada. Os 23 temas de documentos da referência estão contemplados, com redação própria e revisão profissional obrigatória.
 
-Build Release e 75 testes .NET passaram, assim como 18 verificações de backup e a nova suíte de documentos em Chromium/WebKit. A publicação desta entrega ainda deve ser comprovada pela pipeline e por teste HTTPS. Os registros históricos abaixo não constituem prova de publicação da 0.4.0.
+Build Release e 75 testes .NET passaram, assim como 18 verificações de backup e a matriz Chromium/WebKit. A versão 0.4.0 foi publicada em https://isis-flow.pages.dev/ pela pipeline 46558607078, concluída com sucesso em 30/11/2026, commit e48626bda5982b8126e620b28fce2df617df219c. A suíte específica de documentos também passou em Chromium/WebKit na produção, incluindo importação e assinatura com dados fictícios. HTTPS e integridade dos 73 arquivos offline verificados. Os registros abaixo descrevem entregas históricas.
 
 Análise ampliada de todas as áreas acessíveis e matriz de diferenças em REFERENCE_ANALYSIS.md. Não há paridade integral: PDF com campos posicionados, fotos como resposta de anamnese, importação de planilha, compras, funil de leads e outros fluxos adicionais permanecem ausentes. A conta de referência vazia não permitiu exercitar atendimento com paciente existente.
 
