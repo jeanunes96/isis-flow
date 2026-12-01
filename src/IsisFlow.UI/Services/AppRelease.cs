@@ -10,7 +10,7 @@ public static class AppRelease
     public static IReadOnlyList<string> Changes { get; } = Array.AsReadOnly(new[]
     {
         "Formatação de documentos e perguntas configuráveis na anamnese.",
-        "Cadastro de pacientes com endereço estruturado e consulta de CEP no cofre local.",
+        "Endereço estruturado e base pública de CEP para consulta offline.",
         "Fotos no mapa facial, comparativo automático e galeria na ficha do paciente.",
         "Registro detalhado dos procedimentos realizados e novo PDF de orçamento."
     });

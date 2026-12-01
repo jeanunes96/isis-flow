@@ -26,11 +26,13 @@ self.addEventListener('message', event => {
   })());
 });
 self.addEventListener('fetch', event => {
-  if (new URL(event.request.url).pathname.startsWith('/api/')) return;
-  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  const url = new URL(event.request.url);
+  if (url.pathname.startsWith('/api/')) return;
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
-    const cached = await cache.match(event.request.mode === 'navigate' ? 'index.html' : event.request);
+    const appNavigation = event.request.mode === 'navigate' && !url.pathname.endsWith('/cep-aberto.html');
+    const cached = await cache.match(appNavigation ? 'index.html' : event.request);
     // Pages canonicalizes /index.html to /. Navigation requests cannot reuse a
     // cached redirected response, so return the verified HTML as a fresh response.
     if (cached && event.request.mode === 'navigate')

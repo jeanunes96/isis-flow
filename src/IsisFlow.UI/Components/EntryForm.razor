@@ -19,18 +19,49 @@
     </label>
 }
 </div>
+@if (Spec.Store == "Patients")
+{
+    <div class="actions">
+        <button disabled="@installingCep" @onclick="InstallPostalDirectory">@(installingCep ? "Baixando base de CEP…" : "Preparar busca de CEP offline")</button>
+        <a href="cep-aberto.html" target="_blank" rel="noopener noreferrer">Fonte da base de CEP</a>
+        <small role="status">@directoryMessage</small>
+    </div>
+}
 @code {
     [Parameter, EditorRequired] public ModuleSpec Spec { get; set; } = default!;
     [Parameter, EditorRequired] public ClinicEntry Entry { get; set; } = default!;
     [Parameter] public bool ReadOnlyIdentity { get; set; }
     [Inject] public ClinicState State { get; set; } = default!;
+    [Inject] public IJSRuntime JS { get; set; } = default!;
     private static readonly string[] AddressFields = ["address", "district", "city", "region"];
-    private string cepMessage = "";
+    private string cepMessage = "", directoryMessage = "";
+    private bool installingCep;
+    private sealed record PostalAddress(string Status, string? Street, string? District, string? City, string? Region);
 
-    private void UpdateCep(ChangeEventArgs change)
+    private async Task InstallPostalDirectory()
     {
-        var cep = ClinicState.CepDigits(change.Value?.ToString() ?? "");
-        Entry["cep"] = cep;
+        if (installingCep) return;
+        installingCep = true;
+        directoryMessage = "";
+        try
+        {
+            await JS.InvokeVoidAsync("isisCep.install");
+            directoryMessage = "Base pública de CEP pronta para consultas offline.";
+            await FillPostalAddress(Entry["cep"]);
+        }
+        catch (JSException) { directoryMessage = "A base de CEP não foi baixada. Confira a conexão e tente novamente."; }
+        finally { installingCep = false; }
+    }
+
+    private Task UpdateCep(ChangeEventArgs change)
+    {
+        Entry["cep"] = ClinicState.CepDigits(change.Value?.ToString() ?? "");
+        return FillPostalAddress(Entry["cep"]);
+    }
+
+    private async Task FillPostalAddress(string cep)
+    {
+        var entry = Entry;
         cepMessage = "";
         if (cep == "") return;
         if (cep.Length != 8)
@@ -42,13 +73,26 @@
         var matches = State.Rows("Patients").Where(row => row.Id != Entry.Id && ClinicState.CepDigits(row["cep"]) == cep
             && AddressFields.All(key => row[key] != "")).ToArray();
         var candidate = matches.FirstOrDefault();
-        if (candidate is null || matches.Any(row => AddressFields.Any(key => !string.Equals(row[key].Trim(), candidate[key].Trim(), StringComparison.CurrentCultureIgnoreCase))))
+        if (candidate is not null && matches.All(row => AddressFields.All(key => string.Equals(row[key].Trim(), candidate[key].Trim(), StringComparison.CurrentCultureIgnoreCase))))
         {
-            cepMessage = "Sem endereço local confirmado para este CEP. Preencha manualmente.";
+            foreach (var key in AddressFields)
+                if (entry[key] == "") entry[key] = candidate[key];
+            cepMessage = "Confira o endereço recuperado do cadastro local.";
             return;
         }
-        foreach (var key in AddressFields)
-            if (Entry[key] == "") Entry[key] = candidate[key];
-        cepMessage = "Confira o endereço recuperado do cadastro local.";
+        PostalAddress? address = null;
+        try { address = await JS.InvokeAsync<PostalAddress>("isisCep.find", cep); }
+        catch (JSException) { }
+        if (Entry != entry || entry["cep"] != cep) return;
+        if (address?.Status == "found")
+        {
+            if (entry["address"] == "") entry["address"] = address.Street ?? "";
+            if (entry["district"] == "") entry["district"] = address.District ?? "";
+            if (entry["city"] == "") entry["city"] = address.City ?? "";
+            if (entry["region"] == "") entry["region"] = address.Region ?? "";
+            cepMessage = "Confira o endereço encontrado na base offline.";
+        }
+        else cepMessage = address?.Status == "missing" ? "CEP ausente da base offline. Preencha o endereço manualmente."
+            : "Prepare a base offline de CEP ou preencha o endereço manualmente.";
     }
 }

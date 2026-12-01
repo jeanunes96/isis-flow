@@ -35,6 +35,8 @@ jobs:
           dotnet list IsisFlow.sln package --vulnerable --include-transitive --format json > dependency-audit.json
           node scripts/check-audit.mjs dependency-audit.json
       - run: dotnet publish src/IsisFlow.Web -c Release --no-restore
+      - name: Build public offline postal directory
+        run: python3 scripts/build-cep-directory.py src/IsisFlow.Web/bin/Release/net10.0/publish/wwwroot
       - name: Browser regression
         env:
           BROWSER_CHANNEL: chromium

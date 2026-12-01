@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 0.3.1 — 30/11/2026
+
+- Base pública de CEP para preenchimento de endereço no aparelho após um download inicial.
+
 ## 0.3.0 — 30/11/2026
 
 - Formatação de texto e perguntas configuráveis na anamnese.
