@@ -1,0 +1,33 @@
+@foreach (var question in Questions)
+{
+    @if (question.Type == "info")
+    { <section class="question-info"><h3>@question.Label</h3><p>@question.Help</p></section> }
+    else
+    {
+        <fieldset class="answer-question" @key="question.Id">
+            <legend>@question.Label @if(question.Required){<span aria-label="Obrigatória">*</span>}</legend>
+            @if(question.Help != ""){<p class="muted">@question.Help</p>}
+            @if(DocumentContent.Choices(question) is { Length: > 0 } choices)
+            {
+                <div class="answer-choices" role="group" aria-label="@question.Label">
+                @foreach(var choice in choices)
+                { <button type="button" aria-pressed="@((Answers.GetValueOrDefault(question.Id) == choice).ToString().ToLowerInvariant())" @onclick="() => Change(question.Id, choice)">@choice</button> }
+                </div>
+            }
+            else if(question.Type is "date" or "number")
+            {
+                <input type="@question.Type" step="any" aria-label="@question.Label" value="@Answers.GetValueOrDefault(question.Id)" @onchange="e => Change(question.Id, e.Value?.ToString() ?? string.Empty)" @onisischange="e => Change(question.Id, e.Value?.ToString() ?? string.Empty)" />
+            }
+            else
+            { <textarea rows='@(question.Type == "longtext" ? 4 : 2)' aria-label="@question.Label" value="@Answers.GetValueOrDefault(question.Id)" @onchange="e => Change(question.Id, e.Value?.ToString() ?? string.Empty)"></textarea> }
+            @if(question.YesNo && Answers.GetValueOrDefault(question.Id) == "Sim")
+            { <label>Detalhes de @question.Label.ToLowerInvariant()<textarea rows="2" value="@Details.GetValueOrDefault(question.Id)" @onchange="e => Details[question.Id] = e.Value?.ToString() ?? string.Empty"></textarea></label> }
+        </fieldset>
+    }
+}
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AnamnesisQuestion> Questions { get; set; } = [];
+    [Parameter, EditorRequired] public Dictionary<string, string> Answers { get; set; } = new();
+    [Parameter, EditorRequired] public Dictionary<string, string> Details { get; set; } = new();
+    private void Change(string id, string value) { Answers[id] = value; if(value != "Sim") Details[id] = ""; }
+}

@@ -1,55 +1,74 @@
-<section class="panel" aria-label="Biblioteca de modelos">
-    <div class="actions">
-        <button class="@(Store == "ConsentTemplates" ? "primary" : "")" aria-pressed="@(Store == "ConsentTemplates")" @onclick='() => SelectStore.InvokeAsync("ConsentTemplates")'>Modelos de documentos</button>
-        <button class="@(Store == "AnamnesisTemplates" ? "primary" : "")" aria-pressed="@(Store == "AnamnesisTemplates")" @onclick='() => SelectStore.InvokeAsync("AnamnesisTemplates")'>Templates de anamnese</button>
+<section class="template-library" aria-label="Biblioteca de modelos">
+    <div class="template-tabs" role="tablist" aria-label="Bibliotecas de documentos">
+        <button role="tab" aria-selected="@((!Anamnesis).ToString().ToLowerInvariant())" @onclick='() => SelectStore.InvokeAsync("ConsentTemplates")'>▤ Documentos</button>
+        <button role="tab" aria-selected="@(Anamnesis.ToString().ToLowerInvariant())" @onclick='() => SelectStore.InvokeAsync("AnamnesisTemplates")'>☷ Templates de anamnese</button>
     </div>
-    <div class="form-grid">
-        <label>Buscar modelo<input type="search" @bind="query" @bind:event="oninput" /></label>
-        <label>Situação<select @bind="status"><option value="">Modelos atuais</option><option>Aprovado</option><option>Aguardando revisão</option><option>Versão anterior</option></select></label>
-        @if (Store == "ConsentTemplates")
-        {
-            <label>Categoria<select @bind="libraryCategory"><option value="">Todas</option>@foreach (var item in Categories){<option>@item</option>}</select></label>
-        }
-    </div>
-    <div class="actions"><button aria-expanded="@showCatalog" @onclick="() => showCatalog = !showCatalog">Modelos prontos</button></div>
-    @if (showCatalog)
+    @if (showInstructions)
     {
-        <section class="history-item" aria-label="Catálogo de modelos prontos">
-            <h3>Escolha um modelo para editar</h3>
-            <p class="muted">Cada modelo abre como rascunho para revisão profissional.</p>
-            @if (Store == "ConsentTemplates")
-            {
-                <label>Categoria do catálogo<select @bind="catalogCategory">@foreach (var item in Categories){<option>@item</option>}</select></label>
-            }
-            @foreach (var template in Catalog.Where(row => Store == "AnamnesisTemplates" || row["category"] == catalogCategory))
-            {
-                <div class="section-heading history-item" @key="template.Id"><strong>@template["name"]</strong><button @onclick="() => StartDraft.InvokeAsync(template)">Usar modelo</button></div>
-            }
-        </section>
+        <div class="template-instructions">
+            <button class="subtle dismiss" aria-label="Fechar instruções" @onclick="() => showInstructions = false">×</button>
+            <strong>Como funciona esta aba</strong>
+            <p>@(Anamnesis ? "Monte fichas reutilizáveis com perguntas, opções de resposta e campos obrigatórios. Você pode começar com um modelo pronto ou criar o seu." : "Organize os documentos da clínica. Crie um template digital ou escolha um modelo pronto e adapte o conteúdo no editor.")</p>
+            <p><strong>Fluxo:</strong> escolha ou crie um modelo → personalize e revise → salve como aprovado → abra a ficha da paciente para preencher e assinar.</p>
+        </div>
     }
+    <div class="template-library-toolbar">
+        <label>Filtrar por tipo<select @bind="libraryCategory"><option value="">Todos os tipos</option>@foreach (var category in Categories){<option>@category</option>}</select></label>
+        <div class="actions">
+            <button class="catalog-action" aria-label="Modelos prontos" @onclick="OpenCatalog">✧ Modelos prontos</button>
+            <button class="primary" aria-label="@(Anamnesis ? "Novo template de anamnese" : "Novo template digital")" @onclick="New">+ @(Anamnesis ? "Novo template de anamnese" : "Novo template digital")</button>
+        </div>
+    </div>
+    <div class="template-search-row">
+        <label class="template-search"><span class="sr-only">Buscar modelo</span><input type="search" placeholder="Buscar pelo nome ou descrição…" @bind="query" @bind:event="oninput" /></label>
+        <label><span class="sr-only">Situação</span><select @bind="status"><option value="">Modelos atuais</option><option>Aprovado</option><option>Aguardando revisão</option><option>Versão anterior</option></select></label>
+        <span class="muted">@Rows.Count modelo(s)</span>
+    </div>
     @if (Rows.Count == 0)
     {
-        <p class="empty">Nenhum modelo para os filtros selecionados.</p>
+        <div class="template-empty"><span aria-hidden="true">▤</span><h3>Nenhum modelo encontrado</h3><p>Crie um template ou escolha um dos modelos prontos para começar.</p><button @onclick="New">+ Adicionar template</button></div>
     }
-    @foreach (var row in Rows)
-    {
-        <article class="history-item" @key="row.Id">
-            <div class="section-heading">
-                <div><strong>@row["name"]</strong><p class="muted">@row["category"] · Versão @Math.Max(1, row.Number("version")) · @row["status"]</p></div>
-                <div class="actions">
+    <div class="template-card-grid">
+        @foreach (var row in Rows)
+        {
+            <article class="template-card" @key="row.Id">
+                <div class="template-card-heading"><span class="template-icon" aria-hidden="true">@(Anamnesis ? "☷" : "▤")</span><div><h3>@row["name"]</h3><span class="muted">@(row["category"] == "" ? Anamnesis ? "Anamnese" : "Documento digital" : row["category"]) · Versão @Math.Max(1, row.Number("version"))</span></div></div>
+                <p>@(row["description"] == "" ? "Personalize o modelo para os atendimentos da clínica." : row["description"])</p>
+                <span class="badge">@row["status"]</span>
+                <div class="template-card-actions">
                     @if (row["status"] != "Versão anterior")
                     {
                         <button @onclick="() => Edit.InvokeAsync(row)">Editar</button>
+                        @if (!Anamnesis) { <button @onclick="() => Edit.InvokeAsync(row)">Predefinir campos</button> }
                     }
-                    @if (row["status"] == "Aprovado")
-                    {
-                        <button class="primary" @onclick="() => Fill.InvokeAsync(row)">Preencher</button>
-                    }
+                    @if (row["status"] == "Aprovado") { <button class="primary" @onclick="() => Fill.InvokeAsync(row)">Preencher</button> }
                 </div>
-            </div>
-        </article>
-    }
+            </article>
+        }
+    </div>
 </section>
+@if (showCatalog)
+{
+    <div class="modal-backdrop" @onkeydown="CatalogKey"><section class="modal catalog-modal" role="dialog" aria-modal="true" aria-labelledby="catalog-heading">
+        <div class="section-heading"><div><h2 id="catalog-heading">Modelos prontos de @(Anamnesis ? "anamnese" : "documentos")</h2><p class="muted">Escolha um modelo para abrir no editor e personalizar.</p></div><button aria-label="Fechar catálogo" @onclick="() => showCatalog = false">×</button></div>
+        <div class="template-review-note"><strong>Modelos de apoio</strong><p>Revise e adapte o conteúdo ao atendimento antes de aprovar o modelo para uso com pacientes.</p></div>
+        @if (!Anamnesis)
+        {
+            <div class="catalog-categories" role="group" aria-label="Categorias do catálogo">
+                @foreach (var category in Catalog.Select(row => row["category"]).Distinct())
+                { <button aria-pressed="@((catalogCategory == category).ToString().ToLowerInvariant())" @onclick="() => catalogCategory = category">@category <span>@Catalog.Count(row => row["category"] == category)</span></button> }
+            </div>
+        }
+        <label><span class="sr-only">Buscar no catálogo</span><input type="search" placeholder="Buscar modelo pronto…" @bind="catalogQuery" @bind:event="oninput" /></label>
+        <section class="template-card-grid" aria-label="Catálogo de modelos prontos">
+            @foreach (var template in Catalog.Where(row => (Anamnesis || row["category"] == catalogCategory) && row["name"].Contains(catalogQuery.Trim(), StringComparison.CurrentCultureIgnoreCase)))
+            {
+                <button class="catalog-card" @onclick="() => Choose(template)"><span class="template-icon" aria-hidden="true">@(Anamnesis ? "☷" : "▤")</span><span><strong>@template["name"]</strong><span class="catalog-description">@template["description"]</span>@if (Anamnesis){<small>@DocumentContent.ParseQuestions(template["questions"]).Count perguntas</small>}<span class="catalog-use">Usar este modelo →</span></span></button>
+            }
+        </section>
+        <div class="catalog-footer"><button @onclick="() => showCatalog = false">Cancelar</button></div>
+    </section></div>
+}
 
 @code {
     [Parameter, EditorRequired] public string Store { get; set; } = "";
@@ -58,16 +77,17 @@
     [Parameter] public EventCallback<ClinicEntry> Edit { get; set; }
     [Parameter] public EventCallback<ClinicEntry> Fill { get; set; }
     [Parameter] public EventCallback<ClinicEntry> StartDraft { get; set; }
-    private string query = "", status = "";
-    private bool showCatalog;
-    private string libraryCategory = "", catalogCategory = "Harmonização";
+    [Parameter] public EventCallback New { get; set; }
+    private bool Anamnesis => Store == "AnamnesisTemplates";
+    private string query = "", status = "", libraryCategory = "", catalogCategory = "Harmonização", catalogQuery = "";
+    private bool showCatalog, showInstructions = true;
     private List<ClinicEntry> Catalog = [];
-    private string[] Categories => Catalog.Select(row => row["category"])
-        .Concat(Entries.Select(row => row["category"])).Where(value => value != "").Distinct().ToArray();
-    protected override void OnInitialized() => Catalog = Store == "AnamnesisTemplates" ? [StandardTemplates.Anamnesis()] : StandardTemplates.DocumentCatalog().ToList();
-    private List<ClinicEntry> Rows => Entries
-        .Where(row => row["name"].Contains(query.Trim(), StringComparison.CurrentCultureIgnoreCase)
-            && (libraryCategory == "" || row["category"] == libraryCategory)
-            && (status == "" ? row["status"] != "Versão anterior" : row["status"] == status))
-        .OrderBy(row => row["name"]).ThenByDescending(row => row.Number("version")).ToList();
+    private string[] Categories => Catalog.Select(row => row["category"]).Concat(Entries.Select(row => row["category"])).Where(value => value != "").Distinct().ToArray();
+    protected override void OnInitialized() => Catalog = (Anamnesis ? StandardTemplates.AnamnesisCatalog() : StandardTemplates.DocumentCatalog()).ToList();
+    private void OpenCatalog() { catalogQuery = ""; showCatalog = true; }
+    private void CatalogKey(KeyboardEventArgs e) { if (e.Key == "Escape") showCatalog = false; }
+    private async Task Choose(ClinicEntry template) { showCatalog = false; await StartDraft.InvokeAsync(template); }
+    private List<ClinicEntry> Rows => Entries.Where(row => (row["name"] + " " + row["description"]).Contains(query.Trim(), StringComparison.CurrentCultureIgnoreCase)
+        && (libraryCategory == "" || row["category"] == libraryCategory)
+        && (status == "" ? row["status"] != "Versão anterior" : row["status"] == status)).OrderBy(row => row["name"]).ThenByDescending(row => row.Number("version")).ToList();
 }

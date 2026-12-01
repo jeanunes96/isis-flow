@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.4.0 — 30/11/2026
+
+- Documentos com abas, filtros, cartões e catálogo separado por categorias.
+- Editor amplo com informações e campos automáticos na lateral; listas numeradas persistidas.
+- Importação local de texto de PDF e Word (.docx), sem enviar o arquivo a serviços externos.
+- Dez modelos originais de anamnese nos temas da referência, com prévia, duplicação, ordenação e 16 tipos de resposta.
+- Menu agrupado e tutorial atualizado para o novo fluxo de documentos.
+
 ## 0.3.2 — 30/11/2026
 
 - Editor visual de documentos com títulos, negrito, itálico e listas durante a edição.

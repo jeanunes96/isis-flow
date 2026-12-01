@@ -1,5 +1,19 @@
 # Evidências de testes — 29/11/2026
 
+## Incremento 0.4.0 — 30/11/2026
+
+- Build Release e 75 testes .NET aprovados (14 Domain, 3 Application, 58 componentes/regras).
+- 18 verificações de estrutura e vínculos de backup aprovadas, incluindo as novas perguntas de anamnese.
+- Chromium/WebKit: catálogo por categoria, dez anamneses e 114 perguntas da ficha capilar, importação real de texto de Word/PDF, rejeição de PDF inválido sem perder o texto, lista numerada salva/reaberta, múltipla escolha, declaração e reordenação persistidas, prévia que não grava respostas.
+- Capturas e verificações de layout em 1366, 1024, 768 e 390 px. Sem exceções JavaScript ou requisições externas nesses fluxos. Isso não substitui o teste de toque no iPad físico.
+- Preenchimento de anamnese com validação de resposta obrigatória, revisão, duas assinaturas e integridade do documento final verificados nos dois navegadores.
+- Auditoria pnpm incluindo PDF.js e Mammoth: nenhuma vulnerabilidade conhecida reportada. Verificação de formatação .NET aprovada.
+- Regressão local de infraestrutura, tour, atualização/cache, backup/restauração, interface e fluxo clínico nos dois navegadores. Fluxo clínico em retrato e paisagem.
+
+Para reproduzir, execute também `python scripts/build-document-import.py` antes do publish e `python scripts/document-fixtures.py` antes de `node scripts/documents-smoke.mjs`. Use os mesmos APP_URL, BROWSER_ENGINE e BROWSER_CHANNEL das demais suítes. Fixtures são fictícias, geradas em TestResults, e não entram na hospedagem.
+
+As evidências de 29/11 abaixo são históricas; os novos resultados estão em TestResults/documents-release e TestResults/browser/documents-*.json. As medições anteriores de cobertura não foram recalculadas nesta entrega.
+
 Execução local em Windows com .NET SDK 10.0.404, Node 24.22.3 e Playwright 1.62.1. Dados exclusivamente fictícios. Pipeline GitHub Actions também executada; os resultados da publicação estão registrados ao final deste documento.
 
 ## Resultados medidos

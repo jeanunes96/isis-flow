@@ -9,7 +9,9 @@ public static class AppRelease
     public static DateOnly Date { get; } = DateOnly.ParseExact(Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(item => item.Key == "ReleaseDate").Value!, "yyyy-MM-dd");
     public static IReadOnlyList<string> Changes { get; } = Array.AsReadOnly(new[]
     {
-        "Editor visual de documentos com formatação durante a edição.",
-        "Tour atualizado com instruções de formatação e campos automáticos."
+        "Biblioteca de documentos com abas, cartões e catálogo por categoria.",
+        "Editor amplo com campos laterais e listas numeradas.",
+        "Importação de texto de PDF e Word diretamente no aparelho.",
+        "Dez modelos de anamnese, novos tipos de resposta e prévia de preenchimento."
     });
 }

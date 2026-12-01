@@ -88,4 +88,18 @@ check('Procedure consent template links and settings ranges checked', () => {
     tables.Settings.push(entry('settings', { idleMinutes: '1', backupDays: '365' })); validateClinicalRelations(tables);
     tables.Settings[0].fields.idleMinutes = '61'; assert.throws(() => validateClinicalRelations(tables), /intervalo/);
 });
+check('Extended anamnesis types round trip and malformed choices are rejected', () => {
+    const tables = valid();
+    const questions = [
+        { Id: 'choice', Label: 'Escolha fictícia', Help: '', Required: true, YesNo: false, Type: 'choice', Options: ['A', 'B'] },
+        { Id: 'info', Label: 'Informação', Help: 'Texto fictício', Required: false, YesNo: false, Type: 'info', Options: null },
+        { Id: 'pain', Label: 'Escala', Help: '', Required: false, YesNo: false, Type: 'pain', Options: null }
+    ];
+    const template = entry('extended', { name: 'Modelo fictício', questions: 'schema:' + JSON.stringify(questions) });
+    tables.AnamnesisTemplates.push(template);
+    validateClinicalRelations(tables);
+    questions[0].Options = ['A', 'A'];
+    template.fields.questions = 'schema:' + JSON.stringify(questions);
+    assert.throws(() => validateClinicalRelations(tables), /perguntas inválidas/);
+});
 console.log(`${checks} backup validation checks passed.`);

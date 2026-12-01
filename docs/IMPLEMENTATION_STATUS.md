@@ -1,6 +1,14 @@
 # Estado da implementação
 
-Atualizado em 29/11/2026. Desenvolvimento em andamento. Nenhum módulo está declarado pronto para uso clínico.
+Atualizado em 30/11/2026. Desenvolvimento em andamento. Nenhum módulo está declarado pronto para uso clínico.
+
+## Entrega atual: documentos 0.4.0
+
+Biblioteca com abas e catálogo modal por categoria; editor amplo com metadados e campos automáticos laterais; lista numerada persistida; importação de texto de PDF/Word totalmente local; dez fichas originais de anamnese com 16 tipos de resposta, duplicação, ordenação, remoção confirmada e prévia. Menu lateral agrupado e ajuda atualizada. Os 23 temas de documentos da referência estão contemplados, com redação própria e revisão profissional obrigatória.
+
+Build Release e 75 testes .NET passaram, assim como 18 verificações de backup e a nova suíte de documentos em Chromium/WebKit. A publicação desta entrega ainda deve ser comprovada pela pipeline e por teste HTTPS. Os registros históricos abaixo não constituem prova de publicação da 0.4.0.
+
+Análise ampliada de todas as áreas acessíveis e matriz de diferenças em REFERENCE_ANALYSIS.md. Não há paridade integral: PDF com campos posicionados, fotos como resposta de anamnese, importação de planilha, compras, funil de leads e outros fluxos adicionais permanecem ausentes. A conta de referência vazia não permitiu exercitar atendimento com paciente existente.
 
 ## Evidências
 

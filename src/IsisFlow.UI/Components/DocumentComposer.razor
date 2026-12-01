@@ -19,25 +19,7 @@
     <label>Profissional responsável<input @bind="professional" /></label>
     @if (IsAnamnesis)
     {
-        @foreach (var question in questions)
-        {
-            <label>@question.Label @if (question.Required) { <span aria-label="Obrigatória">*</span> }
-            @if (question.Help != "") { <small>@question.Help</small> }
-            @if (question.YesNo)
-            {
-                <select value="@answers[question.Id]" @onchange="e => ChangeAnswer(question.Id, e.Value?.ToString() ?? string.Empty)"><option value="">Selecionar resposta</option><option>Não</option><option>Sim</option><option>Não informado</option></select>
-            }
-            else if (question.Type == "date")
-            { <input type="date" value="@answers[question.Id]" @onisischange="e => ChangeAnswer(question.Id, e.Value?.ToString() ?? string.Empty)" /> }
-            else if (question.Type == "number")
-            { <input type="number" step="any" value="@answers[question.Id]" @onchange="e => ChangeAnswer(question.Id, e.Value?.ToString() ?? string.Empty)" /> }
-            else { <textarea rows="2" value="@answers[question.Id]" @onchange="e => ChangeAnswer(question.Id, e.Value?.ToString() ?? string.Empty)"></textarea> }
-            </label>
-            @if (question.YesNo && answers[question.Id] == "Sim")
-            {
-                <label>Detalhes de @question.Label.ToLowerInvariant()<textarea rows="2" value="@details[question.Id]" @onchange="e => details[question.Id] = e.Value?.ToString() ?? string.Empty"></textarea></label>
-            }
-        }
+        <AnamnesisFields Questions="questions" Answers="answers" Details="details" />
     }
     else { <DocumentTextEditor @bind-Value="body" AutomaticFields="true" /> }
     <button class="primary" @onclick="Prepare">Revisar conteúdo para assinatura</button>
@@ -98,7 +80,7 @@ else
         var patient = State.Rows("Patients").SingleOrDefault(row => row.Id == patientId);
         if (patient is null || patient["status"] == "Arquivado" || string.IsNullOrWhiteSpace(professional)) { error = "Selecione um paciente ativo e identifique a profissional."; return; }
         if (Template["status"] != "Aprovado") { error = "O modelo deve ser aprovado pela profissional."; return; }
-        if (IsAnamnesis && questions.Any(question => question.Required && string.IsNullOrWhiteSpace(answers[question.Id]))) { error = "Responda às perguntas obrigatórias. Use Não informado quando aplicável."; return; }
+        if (IsAnamnesis && questions.Any(question => !DocumentContent.ValidAnswer(question, answers.GetValueOrDefault(question.Id, "")))) { error = "Responda às perguntas obrigatórias. Use Não informado quando aplicável."; return; }
         patientName = patient["name"]; patientCpf = patient["cpf"];
         var source = IsAnamnesis ? DocumentContent.AnswerText(questions, answers, details) : body;
         var today = ClinicClock.Today;

@@ -1,69 +1,106 @@
-<label>Nome do modelo<input @bind='Entry["name"]' /></label>
 @if (!Anamnesis)
 {
-    <div class="form-grid">
-        <label>Categoria<input @bind='Entry["category"]' /></label>
-        <label>Quando usar<input @bind='Entry["usage"]' /></label>
-    </div>
-    <label>Descrição<textarea rows="2" @bind='Entry["description"]'></textarea></label>
-    <DocumentTextEditor Label="Texto com variáveis {paciente}, {cpf}, {profissional}, {data}" @bind-Value='Entry["body"]' AutomaticFields="true" />
+    <DocumentTextEditor Label="Texto com variáveis {paciente}, {cpf}, {profissional}, {data}" @bind-Value='Entry["body"]' AutomaticFields="true">
+        @Metadata
+    </DocumentTextEditor>
 }
 else
 {
-    <fieldset>
-        <legend>Perguntas da anamnese</legend>
-        @for (var index = 0; index < Questions.Count; index++)
-        {
-            var question = Questions[index];
-            <div class="history-item" @key="question">
-                <label>Pergunta @(index + 1)<input @bind="question.Label" @bind:after="UpdateQuestions" /></label>
-                <label>Tipo de resposta<select @bind="question.Type" @bind:after="UpdateQuestions"><option value="text">Texto</option><option value="boolean">Sim ou não com detalhes</option><option value="number">Número</option><option value="date">Data</option></select></label>
-                <label>Texto de apoio<input @bind="question.Help" @bind:after="UpdateQuestions" /></label>
-                <label><input type="checkbox" @bind="question.Required" @bind:after="UpdateQuestions" />Resposta obrigatória</label>
-                <div class="actions">
-                    <button disabled="@(index == 0)" @onclick="() => MoveQuestion(question, -1)">Subir pergunta</button>
-                    <button disabled="@(index == Questions.Count - 1)" @onclick="() => MoveQuestion(question, 1)">Descer pergunta</button>
-                </div>
-                <button @onclick="() => RemoveQuestion(question)">Remover pergunta</button>
-            </div>
-        }
-        <button @onclick="AddQuestion">Adicionar pergunta</button>
-    </fieldset>
+    <div class="anamnesis-workbench">
+        <div class="document-sidebar">@Metadata
+            <div class="template-review-note"><strong>Monte sua ficha</strong><p>Adicione perguntas, escolha o tipo de resposta e marque as obrigatórias. Use a prévia para experimentar o preenchimento.</p></div>
+        </div>
+        <div class="anamnesis-builder">
+            <div class="section-heading"><h3>Perguntas do formulário <span class="count">@Questions.Count</span></h3><div class="actions"><button type="button" aria-pressed="@(preview.ToString().ToLowerInvariant())" @onclick="TogglePreview">@(preview ? "Voltar à edição" : "Prévia do formulário")</button><button type="button" @onclick="AddQuestion">+ Adicionar pergunta</button></div></div>
+            @if (preview)
+            {
+                <div class="anamnesis-preview"><h2>@Entry["name"]</h2><p class="muted">Prévia de preenchimento. Estas respostas não são salvas.</p><AnamnesisFields Questions="SerializedQuestions" Answers="previewAnswers" Details="previewDetails" /></div>
+            }
+            else
+            {
+                @if (Questions.Count == 0){<div class="template-empty"><h3>Comece com a primeira pergunta</h3><p>Adicione uma pergunta de texto, sim/não ou escolha entre os outros tipos de resposta.</p><button @onclick="AddQuestion">Adicionar pergunta</button></div>}
+                @for (var index = 0; index < Questions.Count; index++)
+                {
+                    var question = Questions[index];
+                    var position = index;
+                    <article class="question-card" @key="question.Id">
+                        <div class="question-summary">
+                            <span class="question-number">@(index + 1)</span>
+                            <button class="question-title" @onclick="() => selectedId = selectedId == question.Id ? null : question.Id"><strong>@(question.Label == "" ? "Nova pergunta" : question.Label)</strong><small>@DocumentContent.QuestionTypes.GetValueOrDefault(question.Type, "Texto") @(question.Required && question.Type != "info" ? " · Obrigatória" : "")</small></button>
+                            <div class="actions">
+                                <button aria-label="Subir pergunta" title="Subir pergunta" disabled="@(index == 0)" @onclick="() => MoveQuestion(question, -1)">↑</button>
+                                <button aria-label="Descer pergunta" title="Descer pergunta" disabled="@(index == Questions.Count - 1)" @onclick="() => MoveQuestion(question, 1)">↓</button>
+                                <button aria-label="Editar pergunta" @onclick="() => selectedId = question.Id">Editar</button>
+                            </div>
+                        </div>
+                        @if (selectedId == question.Id)
+                        {
+                            <div class="question-edit">
+                                <label>Pergunta @(position + 1)<input @bind="question.Label" @bind:event="oninput" @bind:after="UpdateQuestions" placeholder="Digite o título da pergunta" /></label>
+                                <label>Tipo de resposta<select @bind="question.Type" @bind:after="UpdateQuestions">@foreach(var type in DocumentContent.QuestionTypes){<option value="@type.Key">@type.Value</option>}</select></label>
+                                <label>Texto de apoio<textarea rows="2" @bind="question.Help" @bind:event="oninput" @bind:after="UpdateQuestions" placeholder="Orientação para quem vai responder"></textarea></label>
+                                @if(question.Type == "choice"){<label>Opções de resposta, uma por linha<textarea rows="4" @bind="question.Options" @bind:event="oninput" @bind:after="UpdateQuestions"></textarea></label>}
+                                @if(question.Type != "info"){<label class="inline-checkbox"><input type="checkbox" @bind="question.Required" @bind:after="UpdateQuestions" />Resposta obrigatória</label>}
+                                <div class="actions"><button @onclick="() => DuplicateQuestion(question)">Duplicar pergunta</button><button class="danger" @onclick="() => pendingRemoval = question.Id">Remover pergunta</button><button class="primary" @onclick="() => selectedId = null">Concluir edição da pergunta</button></div>
+                                @if(pendingRemoval == question.Id){<div class="template-review-note"><p>Remover esta pergunta do rascunho?</p><div class="actions"><button @onclick="() => pendingRemoval = null">Manter pergunta</button><button class="danger" @onclick="() => RemoveQuestion(question)">Confirmar remoção</button></div></div>}
+                            </div>
+                        }
+                    </article>
+                }
+            }
+        </div>
+    </div>
 }
-<label>Revisão profissional<select @bind='Entry["status"]'><option>Aguardando revisão</option><option>Aprovado</option></select></label>
 
 @code {
     [Parameter, EditorRequired] public ClinicEntry Entry { get; set; } = default!;
     [Parameter] public bool Anamnesis { get; set; }
     private List<QuestionDraft> Questions { get; set; } = [];
-    private sealed class QuestionDraft(string label, string type, string help, bool required)
+    private string? selectedId, pendingRemoval;
+    private bool preview;
+    private Dictionary<string, string> previewAnswers = new(), previewDetails = new();
+    private RenderFragment Metadata => @<div class="template-metadata">
+        <label>Nome do modelo<input @bind='Entry["name"]' @bind:event="oninput" placeholder="Ex.: Termo de consentimento" /></label>
+        <label>Categoria<input list="template-categories" @bind='Entry["category"]' /></label>
+        <datalist id="template-categories"><option>Harmonização</option><option>Estética</option><option>Odontologia</option><option>Tricologia</option><option>Anamnese</option></datalist>
+        <label>Descrição<textarea rows="2" @bind='Entry["description"]' placeholder="Breve descrição do modelo"></textarea></label>
+        <label>Quando usar<textarea rows="2" @bind='Entry["usage"]' placeholder="Ex.: Na avaliação inicial"></textarea></label>
+        <label>Revisão profissional<select @bind='Entry["status"]'><option>Aguardando revisão</option><option>Aprovado</option></select></label>
+    </div>;
+    private sealed class QuestionDraft(AnamnesisQuestion question)
     {
-        public string Label { get; set; } = label;
-        public string Type { get; set; } = type;
-        public string Help { get; set; } = help;
-        public bool Required { get; set; } = required;
+        public string Id { get; } = question.Id;
+        public string Label { get; set; } = question.Label;
+        public string Type { get; set; } = question.YesNo ? "boolean" : question.Type;
+        public string Help { get; set; } = question.Help;
+        public bool Required { get; set; } = question.Required;
+        public string Options { get; set; } = string.Join("\n", question.Options ?? []);
     }
-    protected override void OnInitialized() => Questions = DocumentContent.ParseQuestions(Entry["questions"])
-        .Select(question => new QuestionDraft(question.Label, question.YesNo ? "boolean" : question.Type, question.Help, question.Required)).ToList();
-    private void AddQuestion() => Questions.Add(new QuestionDraft("", "text", "", true));
+    protected override void OnInitialized() => Questions = DocumentContent.ParseQuestions(Entry["questions"]).Select(question => new QuestionDraft(question)).ToList();
+    private List<AnamnesisQuestion> SerializedQuestions => Questions.Where(question => !string.IsNullOrWhiteSpace(question.Label))
+        .Select(question => new AnamnesisQuestion(question.Id, question.Label.Trim(), question.Type == "boolean", question.Help.Trim(),
+            question.Type != "info" && question.Required, question.Type, question.Type == "choice" ? question.Options.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToArray() : null)).ToList();
+    private void AddQuestion()
+    {
+        var question = new QuestionDraft(new(Guid.NewGuid().ToString(), "", false));
+        Questions.Add(question); selectedId = question.Id; preview = false;
+    }
+    private void DuplicateQuestion(QuestionDraft question)
+    {
+        var copy = new QuestionDraft(new(Guid.NewGuid().ToString(), question.Label, question.Type == "boolean", question.Help, question.Required, question.Type, question.Options.Split('\n')));
+        Questions.Insert(Questions.IndexOf(question) + 1, copy); selectedId = copy.Id; UpdateQuestions();
+    }
+    private void TogglePreview() { UpdateQuestions(); preview = !preview; }
     private void MoveQuestion(QuestionDraft question, int offset)
     {
-        var index = Questions.IndexOf(question);
-        var destination = index + offset;
+        var index = Questions.IndexOf(question); var destination = index + offset;
         if (destination < 0 || destination >= Questions.Count) return;
-        (Questions[index], Questions[destination]) = (Questions[destination], Questions[index]);
-        UpdateQuestions();
+        (Questions[index], Questions[destination]) = (Questions[destination], Questions[index]); UpdateQuestions();
     }
-    private void RemoveQuestion(QuestionDraft question)
-    {
-        Questions.Remove(question);
-        UpdateQuestions();
-    }
+    private void RemoveQuestion(QuestionDraft question) { Questions.Remove(question); pendingRemoval = selectedId = null; UpdateQuestions(); }
     private void UpdateQuestions()
     {
-        var questions = Questions.Where(question => !string.IsNullOrWhiteSpace(question.Label))
-            .Select((question, index) => new AnamnesisQuestion(index.ToString(CultureInfo.InvariantCulture), question.Label.Trim(),
-                question.Type == "boolean", question.Help.Trim(), question.Required, question.Type)).ToArray();
-        Entry["questions"] = questions.Length == 0 ? "" : "schema:" + System.Text.Json.JsonSerializer.Serialize(questions);
+        var questions = SerializedQuestions;
+        Entry["questions"] = questions.Count == 0 ? "" : "schema:" + System.Text.Json.JsonSerializer.Serialize(questions);
     }
 }

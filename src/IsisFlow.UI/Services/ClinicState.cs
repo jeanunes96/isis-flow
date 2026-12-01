@@ -66,6 +66,12 @@ public sealed class ClinicState(IJSRuntime js)
 
     public void Validate(string store, ClinicEntry entry)
     {
+        if (store == "AnamnesisTemplates" && entry["questions"] != "")
+        {
+            var questions = DocumentContent.ParseQuestions(entry["questions"]);
+            if (questions.Any(question => question.Type == "choice" && (question.Options is null || question.Options.Length < 2)))
+                throw new DomainException("Adicione pelo menos duas opções em cada pergunta de múltipla escolha.");
+        }
         if (store == "ConsentTemplates" && entry["status"] == "Aprovado" && entry["body"].Contains("[preencher]", StringComparison.OrdinalIgnoreCase))
             throw new DomainException("Preencha todos os campos marcados no rascunho antes de aprovar o modelo.");
         if (store == "Quotes") QuoteCalculation.ValidateAndApply(entry);

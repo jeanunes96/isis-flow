@@ -1,6 +1,6 @@
-﻿namespace IsisFlow.UI.Services;
+namespace IsisFlow.UI.Services;
 
-public static class StandardTemplates
+public static partial class StandardTemplates
 {
     public static IEnumerable<ClinicEntry> DocumentCatalog()
     {
@@ -19,6 +19,8 @@ public static class StandardTemplates
                 var draft = existing.GetValueOrDefault(topic)?.Copy() ?? Draft(topic);
                 draft["category"] = category;
                 if (draft["body"] == "") draft["body"] = CatalogBody(topic);
+                draft["description"] = topic.StartsWith("Cuidados", StringComparison.Ordinal) ? "Registro de cuidados individualizados, acompanhamento e retorno." : topic.StartsWith("Autorização", StringComparison.Ordinal) ? "Defina a finalidade, os canais e as condições autorizadas pela paciente." : "Documento editável para registrar esclarecimentos, expectativas e a decisão da paciente.";
+                draft["usage"] = topic.StartsWith("Cuidados", StringComparison.Ordinal) ? "Após o atendimento, com orientações preenchidas pela profissional." : "Antes do atendimento, após avaliação e esclarecimento das dúvidas.";
                 yield return draft;
             }
         }

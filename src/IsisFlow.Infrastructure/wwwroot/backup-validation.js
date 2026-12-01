@@ -7,7 +7,7 @@ const commonReferences = { patient: 'Patients', procedure: 'Procedures', appoint
 const numericFields = new Set(['amount', 'paid', 'fee', 'price', 'cost', 'discount', 'minimum', 'duration',
     'quantity', 'installments', 'returnDays', 'total', 'idleMinutes', 'backupDays']);
 const dateFields = new Set(['birth', 'date', 'return', 'expires', 'validUntil', 'productExpiry']);
-const questionTypes = new Set(['text', 'boolean', 'number', 'date']);
+const questionTypes = new Set(['text', 'longtext', 'boolean', 'yesno', 'number', 'date', 'choice', 'satisfaction', 'quality', 'size', 'frequency', 'intensity', 'pain', 'evolution', 'agreement', 'info']);
 
 function invalid(store, detail) { throw new Error(`Backup inconsistente em ${store}. ${detail}`); }
 function fieldsOf(row) { return row?.fields ?? row?.Fields; }
@@ -85,7 +85,10 @@ export function validateClinicalRelations(tables) {
                     questions.some(question => typeof question?.Id !== 'string' || !question.Id ||
                         typeof question.Label !== 'string' || !question.Label.trim() || typeof question.Help !== 'string' ||
                         typeof question.Required !== 'boolean' || !questionTypes.has(question.Type) ||
-                        question.YesNo !== (question.Type === 'boolean')))
+                        question.YesNo !== (question.Type === 'boolean') ||
+                        (question.Type === 'info' && question.Required) ||
+                        (question.Options != null && (!Array.isArray(question.Options) || question.Options.length > 100 || question.Options.some(option => typeof option !== 'string' || !option.trim()))) ||
+                        (question.Type === 'choice' && (!question.Options || question.Options.length < 2 || new Set(question.Options).size !== question.Options.length))))
                     invalid(store, 'O formulário de anamnese possui perguntas inválidas.');
             }
             if (store === 'FacialMappings' && fields.photo) {

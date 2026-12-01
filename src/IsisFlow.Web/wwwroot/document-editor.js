@@ -1,6 +1,6 @@
 (() => {
   const ranges = new WeakMap();
-  const commands = new Set(['formatBlock', 'bold', 'italic', 'insertUnorderedList', 'insertText', 'undo', 'redo']);
+  const commands = new Set(['formatBlock', 'bold', 'italic', 'insertUnorderedList', 'insertOrderedList', 'insertText', 'undo', 'redo']);
   const blocks = new Set(['DIV', 'P', 'H4', 'UL', 'OL', 'LI']);
 
   function read(editor) {
@@ -25,7 +25,11 @@
       if (tag === 'BR') { finish(); return; }
       const block = blocks.has(tag);
       if (block && pending && line !== '- ' && line !== '# ') finish();
-      if (tag === 'H4' || tag === 'LI') { line = tag === 'H4' ? '# ' : '- '; pending = true; }
+      if (tag === 'H4' || tag === 'LI') {
+        line = tag === 'H4' ? '# ' : node.parentElement.tagName === 'OL'
+          ? (Array.from(node.parentElement.children).indexOf(node) + 1) + '. ' : '- ';
+        pending = true;
+      }
       if (node.childNodes.length === 1 && node.firstChild.nodeName === 'BR' && block) finish();
       else for (const child of node.childNodes) append(child,
         bold || tag === 'B' || tag === 'STRONG' || node.style.fontWeight === 'bold' || Number(node.style.fontWeight) >= 600,
@@ -73,13 +77,15 @@
     initialize(editor, value) {
       let list = null;
       for (const line of value.replace(/\r/g, '').split('\n')) {
-        const bullet = line.startsWith('- ');
+        const numbered = /^\d+\. /.test(line);
+        const bullet = line.startsWith('- ') || numbered;
         const heading = line.startsWith('# ');
         const block = document.createElement(bullet ? 'li' : heading ? 'h4' : 'div');
-        addInline(block, bullet || heading ? line.slice(2) : line);
+        addInline(block, numbered ? line.replace(/^\d+\. /, '') : bullet || heading ? line.slice(2) : line);
         if (!block.textContent) block.replaceChildren(document.createElement('br'));
         if (bullet) {
-          if (!list) { list = document.createElement('ul'); editor.append(list); }
+          const tag = numbered ? 'OL' : 'UL';
+          if (!list || list.tagName !== tag) { list = document.createElement(tag); editor.append(list); }
           list.append(block);
         } else { list = null; editor.append(block); }
       }
@@ -90,6 +96,17 @@
       editor.addEventListener('drop', event => event.preventDefault());
     },
     read,
+    replace(editor, text) {
+      editor.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      const selection = document.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.execCommand('insertText', false, text);
+      rememberSelection();
+      return read(editor);
+    },
     format(editor, command, value) {
       if (!commands.has(command)) return read(editor);
       const selection = document.getSelection();

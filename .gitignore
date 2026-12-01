@@ -11,3 +11,5 @@ test-results/
 artifacts/
 .private/
 wrangler.backup.json
+
+src/IsisFlow.Web/wwwroot/vendor/document-import/

@@ -1,46 +1,84 @@
 @inject IJSRuntime JS
+@implements IDisposable
 
-<fieldset>
-    <legend>Formatação do documento</legend>
-    @if (AutomaticFields)
+<div class="document-workbench @(AutomaticFields ? "with-sidebar" : "")">
+    @if (AutomaticFields || ChildContent is not null)
     {
-        <details><summary>Campos automáticos</summary><div class="actions">
-            @foreach (var (label, token) in DocumentContent.Fields)
+        <div class="document-sidebar">
+            @ChildContent
+            @if (AutomaticFields)
             {
-                <button type="button" @onmousedown:preventDefault @onclick='() => Format("insertText", "{" + token + "}")'>@label</button>
+                <section class="automatic-fields" aria-label="Campos automáticos">
+                    <h3>Campos automáticos</h3><p class="muted">Toque para inserir no ponto em que está escrevendo.</p>
+                    <div class="field-chips">
+                        @foreach (var (label, token) in DocumentContent.Fields)
+                        { <button type="button" @onmousedown:preventDefault @onclick='() => Format("insertText", "{" + token + "}")'>@label</button> }
+                    </div>
+                </section>
             }
-        </div></details>
+        </div>
     }
-    <p>@Label</p>
-    <div class="actions document-toolbar" role="group" aria-label="Ferramentas de formatação">
-        <button type="button" @onmousedown:preventDefault @onclick='() => Format("formatBlock", "div")'>Texto normal</button>
-        <button type="button" data-format="heading" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("formatBlock", "h4")'>Título</button>
-        <button type="button" data-format="bold" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("bold")'><strong>Negrito</strong></button>
-        <button type="button" data-format="italic" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("italic")'><em>Itálico</em></button>
-        <button type="button" data-format="insertUnorderedList" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("insertUnorderedList")'>Lista</button>
-        <button type="button" @onmousedown:preventDefault @onclick='() => Format("undo")'>Desfazer</button>
-        <button type="button" @onmousedown:preventDefault @onclick='() => Format("redo")'>Refazer</button>
+    <div class="document-writing">
+        @if (AutomaticFields)
+        {
+            <label class="document-import">↑ Importar texto de PDF ou Word
+                <small>Arquivo base opcional · até 10 MB · processado neste aparelho</small>
+                <InputFile OnChange="Import" accept=".pdf,.docx" disabled="@importing" />
+            </label>
+            @if (importMessage != "") { <p class="muted" role="status">@importMessage</p> }
+            @if (importError != "") { <p class="error" role="alert">@importError</p> }
+        }
+        <div class="document-writing-label"><strong>Conteúdo do template</strong><span class="muted">A formatação aparece enquanto você escreve</span></div>
+        <div class="document-toolbar" role="toolbar" aria-label="Ferramentas de formatação">
+            <button type="button" title="Texto normal" @onmousedown:preventDefault @onclick='() => Format("formatBlock", "div")'>Texto normal</button>
+            <button type="button" data-format="heading" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("formatBlock", "h4")'>Título</button>
+            <span class="toolbar-divider"></span>
+            <button type="button" aria-label="Negrito" title="Negrito (Ctrl+B)" data-format="bold" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("bold")'><strong>B</strong></button>
+            <button type="button" aria-label="Itálico" title="Itálico (Ctrl+I)" data-format="italic" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("italic")'><em>I</em></button>
+            <button type="button" aria-label="Lista" title="Lista com marcadores" data-format="insertUnorderedList" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("insertUnorderedList")'>☷</button>
+            <button type="button" aria-label="Lista numerada" title="Lista numerada" data-format="insertOrderedList" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("insertOrderedList")'>1. ≡</button>
+            <span class="toolbar-divider"></span>
+            <button type="button" aria-label="Desfazer" title="Desfazer" @onmousedown:preventDefault @onclick='() => Format("undo")'>↶</button>
+            <button type="button" aria-label="Refazer" title="Refazer" @onmousedown:preventDefault @onclick='() => Format("redo")'>↷</button>
+        </div>
+        <div @ref="editor" class="document-editor" contenteditable="true" role="textbox" aria-label="@Label" aria-multiline="true" spellcheck="true" @oninput="ReadEditor"></div>
     </div>
-    <div @ref="editor" class="document-editor" contenteditable="true" role="textbox" aria-label="@Label"
-         aria-multiline="true" spellcheck="true" @oninput="ReadEditor"></div>
-</fieldset>
+</div>
 
 @code {
     [Parameter] public string Label { get; set; } = "Texto do documento";
     [Parameter] public string Value { get; set; } = "";
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     [Parameter] public bool AutomaticFields { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     private ElementReference editor;
+    private bool importing, disposed;
+    private string importMessage = "", importError = "";
     protected override Task OnAfterRenderAsync(bool firstRender) => firstRender
         ? JS.InvokeVoidAsync("isisDocumentEditor.initialize", editor, Value).AsTask()
         : Task.CompletedTask;
-
-    private async Task ReadEditor() =>
-        await ValueChanged.InvokeAsync(await JS.InvokeAsync<string>("isisDocumentEditor.read", editor));
-
-    private async Task Format(string command, string? value = null)
+    private async Task ReadEditor() => await ValueChanged.InvokeAsync(await JS.InvokeAsync<string>("isisDocumentEditor.read", editor));
+    private async Task Format(string command, string? value = null) => await ValueChanged.InvokeAsync(await JS.InvokeAsync<string>("isisDocumentEditor.format", editor, command, value));
+    private async Task Import(InputFileChangeEventArgs args)
     {
-        var updated = await JS.InvokeAsync<string>("isisDocumentEditor.format", editor, command, value);
-        await ValueChanged.InvokeAsync(updated);
+        if (importing) return;
+        importing = true; importError = importMessage = "";
+        try
+        {
+            var extension = Path.GetExtension(args.File.Name).ToLowerInvariant();
+            if (extension is not ".pdf" and not ".docx") { importError = "Escolha um PDF ou Word (.docx)."; return; }
+            using var memory = new MemoryStream();
+            await args.File.OpenReadStream(10 * 1024 * 1024).CopyToAsync(memory);
+            var text = await JS.InvokeAsync<string>("isisDocumentImport.extract", memory.ToArray(), extension);
+            if (disposed) return;
+            if (!string.IsNullOrWhiteSpace(Value) && !await JS.InvokeAsync<bool>("confirm", "Substituir o texto atual pelo conteúdo do arquivo?")) return;
+            if (disposed) return;
+            await ValueChanged.InvokeAsync(await JS.InvokeAsync<string>("isisDocumentEditor.replace", editor, text));
+            importMessage = "Texto importado. Confira a ordem dos parágrafos e ajuste a formatação antes de salvar.";
+        }
+        catch (IOException) { importError = "Não foi possível ler o arquivo. O limite é de 10 MB."; }
+        catch (JSException) { importError = "Não foi possível extrair o texto. Use um PDF com texto selecionável (até 50 páginas) ou Word .docx válido, sem senha e com até 200 mil caracteres."; }
+        finally { importing = false; }
     }
+    public void Dispose() => disposed = true;
 }

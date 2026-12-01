@@ -26,6 +26,10 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm audit --audit-level high
       - run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Prepare local document import libraries
+        run: |
+          python3 scripts/build-document-import.py
+          python3 scripts/document-fixtures.py
       - run: dotnet restore IsisFlow.sln
       - run: dotnet build IsisFlow.sln -c Release --no-restore
       - run: dotnet format IsisFlow.sln --verify-no-changes --no-restore
@@ -49,6 +53,7 @@ jobs:
           trap 'kill "$server_pid"' EXIT
           for attempt in {1..30}; do curl --silent --fail "$APP_URL" > /dev/null && break || sleep 1; done
           for engine in chromium webkit; do
+            BROWSER_ENGINE="$engine" node scripts/documents-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/infrastructure-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/tutorial-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/update-smoke.mjs

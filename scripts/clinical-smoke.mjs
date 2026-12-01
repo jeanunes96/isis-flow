@@ -141,14 +141,14 @@ try {
 
     await nav('Documentos');
     await button('Modelos prontos').click();
-    await page.getByLabel('Categoria do catálogo').selectOption('Tricologia');
+    await dialog().getByRole('button', { name: /^Tricologia/ }).click();
     const readyTemplate = page.getByRole('region', { name: 'Catálogo de modelos prontos' })
-      .locator('.section-heading').filter({ hasText: 'Cuidados capilares domiciliares' });
-    await readyTemplate.getByRole('button', { name: 'Usar modelo' }).click();
+      .getByRole('button').filter({ hasText: 'Cuidados capilares domiciliares' });
+    await readyTemplate.click();
     assert.equal(await dialog().getByLabel('Nome do modelo').inputValue(), 'Cuidados capilares domiciliares');
     assert.equal(await dialog().getByLabel('Revisão profissional').inputValue(), 'Aguardando revisão');
     await dialog().getByRole('button', { name: 'Cancelar', exact: true }).click();
-    await button('Novo modelo de documento').click();
+    await button('Novo template digital').click();
     await fill('Nome do modelo', 'Consentimento Fictício');
     const editor = dialog().getByRole('textbox', { name: /Texto com variáveis/ });
     await editor.fill('Documento de teste');
@@ -196,9 +196,9 @@ try {
     await dialog().getByRole('button', { name: 'Fechar', exact: true }).click();
     passed.push('Documento com variáveis, revisão e duas assinaturas finalizado no cofre');
 
-    await nav('Anamneses'); await button('Novo modelo de anamnese').click();
+    await nav('Anamneses'); await button('Novo template de anamnese').click();
     await fill('Nome do modelo', 'Anamnese fictícia');
-    await button('Adicionar pergunta').click();
+    await dialog().getByRole('button', { name: /Adicionar pergunta/ }).first().click();
     await fill('Pergunta 1', 'Data fictícia de avaliação');
     await select('Tipo de resposta', 'Data');
     await fill('Texto de apoio', 'Escolha uma data de teste');

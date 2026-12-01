@@ -1,0 +1,29 @@
+<nav class="clinical-navigation" aria-label="Navegação principal">
+    <span class="nav-group-label">Principal</span>
+    <button class="@(Active is null && Special == "" ? "selected" : "")" @onclick="() => Navigate.InvokeAsync(null)"><span aria-hidden="true">⌂</span>Visão geral</button>
+    @foreach(var store in new[]{"Appointments", "Patients", "ClinicalRecords", "Procedures"})
+    { @ModuleButton(store) }
+    <span class="nav-group-label">Gestão</span>
+    @foreach(var store in new[]{"ConsentTemplates", "AnamnesisTemplates", "Quotes", "FinancialTransactions", "Products", "Suppliers", "Tasks"})
+    { @ModuleButton(store) }
+    @SpecialButton("plans", "Planos de tratamento", "≡")
+    @SpecialButton("photos", "Fotografias", "▧")
+    @SpecialButton("mapping", "Mapa facial", "◎")
+    @SpecialButton("reports", "Relatórios", "▥")
+    <span class="nav-group-label">Meu espaço</span>
+    @SpecialButton("backup", "Backup e segurança", "◇")
+    @ModuleButton("Settings")
+</nav>
+@code {
+    [Parameter] public ModuleSpec? Active { get; set; }
+    [Parameter] public string Special { get; set; } = "";
+    [Parameter] public EventCallback<ModuleSpec?> Navigate { get; set; }
+    [Parameter] public EventCallback<string> OpenSpecial { get; set; }
+    private RenderFragment ModuleButton(string store)
+    {
+        var module = Modules.All.Single(item => item.Store == store);
+        return @<button class="@(Active == module ? "selected" : "")" @onclick="() => Navigate.InvokeAsync(module)"><span aria-hidden="true">@Icon(store)</span>@module.Title</button>;
+    }
+    private RenderFragment SpecialButton(string id, string title, string icon) => @<button class="@(Special == id ? "selected" : "")" @onclick="() => OpenSpecial.InvokeAsync(id)"><span aria-hidden="true">@icon</span>@title</button>;
+    private static string Icon(string store) => store switch { "Appointments" => "▦", "Patients" => "♙", "ClinicalRecords" => "▤", "Procedures" => "✧", "ConsentTemplates" => "▤", "AnamnesisTemplates" => "☷", "Quotes" => "≡", "FinancialTransactions" => "$", "Products" => "◇", "Suppliers" => "▱", "Tasks" => "✓", "Settings" => "⚙", _ => "·" };
+}
