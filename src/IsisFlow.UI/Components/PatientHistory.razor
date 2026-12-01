@@ -19,12 +19,20 @@
         }
     </section>
 }
+@if (selected == "Photos")
+{
+    <PhotosPanel PatientId="@Patient.Id" />
+}
+else
+{
 @foreach(var row in State.Rows(selected).Where(r=>r["patient"]==Patient.Id).OrderByDescending(r=>r.CreatedAt))
 {
     <article class="history-item"><strong>@(row["name"]!="" ? row["name"] : ClinicClock.InSaoPaulo(row.CreatedAt).ToString("dd/MM/yyyy HH:mm"))</strong>
     @if(selected=="SignedDocuments")
     {
-        <div style="white-space:pre-wrap">@row["body"]</div><p class="muted">Hash @row["hash"]</p><div class="actions"><button @onclick="()=>Verify(row)">Verificar integridade</button><button @onclick="()=>PrintDocument(row)">Exportar PDF</button></div>
+        @if (row["formatting"] == "simple-markup") { <FormattedDocument Text='@row["body"]' /> }
+        else { <div style="white-space:pre-wrap">@row["body"]</div> }
+        <p class="muted">Hash @row["hash"]</p><div class="actions"><button @onclick="()=>Verify(row)">Verificar integridade</button><button @onclick="()=>PrintDocument(row)">Exportar PDF</button></div>
     }
     else if(selected=="ClinicalRecords")
     {
@@ -40,6 +48,7 @@
     </article>
 }
 @if(!State.Rows(selected).Any(r=>r["patient"]==Patient.Id)){<div class="empty">Nenhum registro neste histórico.</div>}
+}
 <p role="status">@feedback</p><button @onclick="Export">Exportar dados do paciente</button>
 </section></div>
 @code {
@@ -48,7 +57,7 @@
     [Parameter] public EventCallback Export { get; set; }
     [Parameter] public EventCallback<ClinicEntry> UseTemplate { get; set; }
     private string selected="ClinicalRecords",feedback="";
-    private static readonly (string Store,string Label)[] Tabs=[("ClinicalRecords","Prontuário"),("Appointments","Agenda"),("FinancialTransactions","Financeiro"),("AnamnesisResponses","Anamnese"),("SignedDocuments","Documentos")];
+    private static readonly (string Store,string Label)[] Tabs=[("ClinicalRecords","Prontuário"),("Appointments","Agenda"),("FinancialTransactions","Financeiro"),("AnamnesisResponses","Anamnese"),("SignedDocuments","Documentos"),("Photos","Fotografias")];
     private async Task Verify(ClinicEntry document)
     {
         if(document["canonicalPayload"]==""){feedback="Este documento não possui conteúdo canônico verificável.";return;}

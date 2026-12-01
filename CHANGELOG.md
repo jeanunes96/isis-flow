@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.3.0 — 30/11/2026
+
+- Formatação de texto e perguntas configuráveis na anamnese.
+- Cadastro de pacientes com campos de endereço e consulta de CEP no cofre local.
+- Fotos no mapa facial, comparativo automático e galeria na ficha.
+- Campos de procedimento realizado e PDF detalhado de orçamento.
+
 ## 0.2.0 — 30/11/2026
 
 - Biblioteca de modelos de documentos e anamneses com catálogo por categoria.

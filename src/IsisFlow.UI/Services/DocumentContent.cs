@@ -1,6 +1,6 @@
 namespace IsisFlow.UI.Services;
 
-public sealed record AnamnesisQuestion(string Id, string Label, bool YesNo);
+public sealed record AnamnesisQuestion(string Id, string Label, bool YesNo, string Help = "", bool Required = true, string Type = "text");
 
 public static class DocumentContent
 {
@@ -11,7 +11,9 @@ public static class DocumentContent
          ("Telefone da clínica", "telefoneclinica"), ("Data", "data"), ("Data por extenso", "dataextenso")];
 
     // A question ending in |simnao presents a conditional detail field for positive answers.
-    public static List<AnamnesisQuestion> ParseQuestions(string source) => source
+    public static List<AnamnesisQuestion> ParseQuestions(string source) => source.StartsWith("schema:", StringComparison.Ordinal)
+        ? System.Text.Json.JsonSerializer.Deserialize<List<AnamnesisQuestion>>(source[7..]) ?? []
+        : source
         .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select((line, index) => new AnamnesisQuestion(index.ToString(System.Globalization.CultureInfo.InvariantCulture),
             line.EndsWith("|simnao", StringComparison.OrdinalIgnoreCase) ? line[..^7].Trim() : line,

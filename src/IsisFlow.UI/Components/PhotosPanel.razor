@@ -3,8 +3,11 @@
 
 <section class="panel">
 <div class="form-grid">
-    <label>Paciente<select aria-label="Paciente" @bind="patientId" @bind:after="ResetComparison"><option value="">Selecionar paciente</option>@foreach(var patient in State.Rows("Patients")){<option value="@patient.Id">@patient["name"]</option>}</select></label>
-    <label>Atendimento<select @bind="appointmentId"><option value="">Sem vínculo com agendamento</option>@foreach(var appointment in State.Rows("Appointments").Where(a => a["patient"] == patientId)){<option value="@appointment.Id">@appointment["date"] — @State.Name("Procedures", appointment["procedure"])</option>}</select></label>
+    @if (PatientId == "")
+    {
+        <label>Paciente<select aria-label="Paciente" @bind="patientId" @bind:after="ResetComparison"><option value="">Selecionar paciente</option>@foreach(var patient in State.Rows("Patients")){<option value="@patient.Id">@patient["name"]</option>}</select></label>
+        <label>Atendimento<select @bind="appointmentId" @bind:after="SelectPair"><option value="">Sem vínculo com agendamento</option>@foreach(var appointment in State.Rows("Appointments").Where(a => a["patient"] == patientId)){<option value="@appointment.Id">@appointment["date"] — @State.Name("Procedures", appointment["procedure"])</option>}</select></label>
+    }
     <label>Classificação<select @bind="kind"><option>Antes</option><option>Depois</option><option>Retorno</option></select></label>
     <label>Data da fotografia<input type="date" @bind:event="onisischange" @bind="photoDate" /></label>
     <label>Qualidade da imagem<select @bind="quality"><option value="0.95">Alta</option><option value="0.85">Equilibrada</option><option value="0.65">Menor arquivo</option></select></label>
@@ -17,6 +20,7 @@
 @if (Photos.Any())
 {
     <h2>Comparar evolução</h2>
+    <button @onclick="SelectPair">Montar antes e depois</button>
     <div class="form-grid">
         <label>Primeira fotografia<select @bind="beforeId"><option value="">Selecionar</option>@foreach(var photo in Photos){<option value="@photo.Id">@Caption(photo)</option>}</select></label>
         <label>Segunda fotografia<select @bind="afterId"><option value="">Selecionar</option>@foreach(var photo in Photos){<option value="@photo.Id">@Caption(photo)</option>}</select></label>
@@ -45,6 +49,8 @@ else { <p class="muted">Selecione um paciente e importe a primeira fotografia pa
 }
 
 @code {
+    [Parameter] public string PatientId { get; set; } = "";
+    [Parameter] public string AppointmentId { get; set; } = "";
     private string patientId = "", appointmentId = "", kind = "Antes", notes = "", beforeId = "", afterId = "";
     private string error = "", message = "";
     private DateTime photoDate = ClinicClock.Today;
@@ -55,25 +61,53 @@ else { <p class="muted">Selecione um paciente e importe a primeira fotografia pa
     private IEnumerable<ClinicEntry> Photos => State.Rows("Photos").Where(p => p["patient"] == patientId).OrderByDescending(p => p["date"]).ThenByDescending(p => p.CreatedAt);
     private ClinicEntry? Before => Photos.FirstOrDefault(p => p.Id == beforeId);
     private ClinicEntry? After => Photos.FirstOrDefault(p => p.Id == afterId);
-    private void ResetComparison() { appointmentId = ""; beforeId = ""; afterId = ""; zoomed = null; }
+    protected override void OnParametersSet()
+    {
+        if (PatientId == "" || (patientId == PatientId && appointmentId == AppointmentId)) return;
+        patientId = PatientId;
+        appointmentId = AppointmentId;
+        zoomed = null;
+        SelectPair();
+    }
+    private void ResetComparison() { appointmentId = ""; zoomed = null; SelectPair(); }
+    private void SelectPair()
+    {
+        var candidates = Photos.Where(photo => appointmentId == "" || photo["appointment"] == appointmentId).ToArray();
+        beforeId = afterId = "";
+        foreach (var after in candidates.Where(photo => photo["kind"] == "Depois"))
+        {
+            var before = candidates.FirstOrDefault(photo => photo["kind"] == "Antes"
+                && photo["appointment"] == after["appointment"] && string.CompareOrdinal(photo["date"], after["date"]) <= 0);
+            if (before is null) continue;
+            beforeId = before.Id;
+            afterId = after.Id;
+            break;
+        }
+    }
     private static string Caption(ClinicEntry photo) => $"{photo["kind"]} · {(DateTime.TryParse(photo["date"], out var date) ? date.ToString("dd/MM/yyyy") : photo.CreatedAt.ToString("dd/MM/yyyy"))}";
 
     private async Task Import(InputFileChangeEventArgs args)
     {
         if (busy) return;
         busy = true; error = ""; message = "";
+        var targetPatient = patientId;
+        var targetAppointment = appointmentId;
+        var targetKind = kind;
+        var targetDate = photoDate;
+        var targetNotes = notes;
         try
         {
-            if (patientId == "") throw new InvalidOperationException("Selecione o paciente antes de importar.");
+            if (targetPatient == "") throw new InvalidOperationException("Selecione o paciente antes de importar.");
             if (args.File.ContentType is not "image/jpeg" and not "image/png") throw new InvalidOperationException("Selecione uma fotografia JPEG ou PNG.");
             using var memory = new MemoryStream();
             await args.File.OpenReadStream(12 * 1024 * 1024).CopyToAsync(memory);
             var source = $"data:{args.File.ContentType};base64,{Convert.ToBase64String(memory.ToArray())}";
             var image = await JS.InvokeAsync<string>("isisPhotos.compress", source, quality, maximumDimension);
             var photo = new ClinicEntry();
-            photo["patient"] = patientId; photo["appointment"] = appointmentId; photo["kind"] = kind;
-            photo["date"] = photoDate.ToString("yyyy-MM-dd"); photo["notes"] = notes; photo["image"] = image;
+            photo["patient"] = targetPatient; photo["appointment"] = targetAppointment; photo["kind"] = targetKind;
+            photo["date"] = targetDate.ToString("yyyy-MM-dd"); photo["notes"] = targetNotes; photo["image"] = image;
             await State.SaveAsync("Photos", photo);
+            SelectPair();
             message = "Fotografia criptografada e salva neste dispositivo.";
         }
         catch (Exception exception) { error = exception.Message; }

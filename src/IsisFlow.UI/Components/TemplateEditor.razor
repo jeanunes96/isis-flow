@@ -6,16 +6,7 @@
         <label>Quando usar<input @bind='Entry["usage"]' /></label>
     </div>
     <label>Descrição<textarea rows="2" @bind='Entry["description"]'></textarea></label>
-    <fieldset>
-        <legend>Inserir campo automático no fim do texto</legend>
-        <div class="actions">
-            @foreach (var (label, token) in DocumentContent.Fields)
-            {
-                <button @onclick="() => InsertField(token)">@label</button>
-            }
-        </div>
-    </fieldset>
-    <label>Texto com variáveis {paciente}, {cpf}, {profissional}, {data}<textarea rows="12" @bind='Entry["body"]' @bind:event="oninput"></textarea></label>
+    <DocumentTextEditor Label="Texto com variáveis {paciente}, {cpf}, {profissional}, {data}" @bind-Value='Entry["body"]' AutomaticFields="true" />
 }
 else
 {
@@ -26,7 +17,13 @@ else
             var question = Questions[index];
             <div class="history-item" @key="question">
                 <label>Pergunta @(index + 1)<input @bind="question.Label" @bind:after="UpdateQuestions" /></label>
-                <label>Tipo de resposta<select @bind="question.YesNo" @bind:after="UpdateQuestions"><option value="false">Texto</option><option value="true">Sim ou não com detalhes</option></select></label>
+                <label>Tipo de resposta<select @bind="question.Type" @bind:after="UpdateQuestions"><option value="text">Texto</option><option value="boolean">Sim ou não com detalhes</option><option value="number">Número</option><option value="date">Data</option></select></label>
+                <label>Texto de apoio<input @bind="question.Help" @bind:after="UpdateQuestions" /></label>
+                <label><input type="checkbox" @bind="question.Required" @bind:after="UpdateQuestions" />Resposta obrigatória</label>
+                <div class="actions">
+                    <button disabled="@(index == 0)" @onclick="() => MoveQuestion(question, -1)">Subir pergunta</button>
+                    <button disabled="@(index == Questions.Count - 1)" @onclick="() => MoveQuestion(question, 1)">Descer pergunta</button>
+                </div>
                 <button @onclick="() => RemoveQuestion(question)">Remover pergunta</button>
             </div>
         }
@@ -39,22 +36,34 @@ else
     [Parameter, EditorRequired] public ClinicEntry Entry { get; set; } = default!;
     [Parameter] public bool Anamnesis { get; set; }
     private List<QuestionDraft> Questions { get; set; } = [];
-    private sealed class QuestionDraft(string label, bool yesNo)
+    private sealed class QuestionDraft(string label, string type, string help, bool required)
     {
         public string Label { get; set; } = label;
-        public bool YesNo { get; set; } = yesNo;
+        public string Type { get; set; } = type;
+        public string Help { get; set; } = help;
+        public bool Required { get; set; } = required;
     }
     protected override void OnInitialized() => Questions = DocumentContent.ParseQuestions(Entry["questions"])
-        .Select(question => new QuestionDraft(question.Label, question.YesNo)).ToList();
-    private void InsertField(string token) =>
-        Entry["body"] += (Entry["body"] == "" || char.IsWhiteSpace(Entry["body"][^1]) ? "" : " ") + "{" + token + "}";
-    private void AddQuestion() => Questions.Add(new QuestionDraft("", false));
+        .Select(question => new QuestionDraft(question.Label, question.YesNo ? "boolean" : question.Type, question.Help, question.Required)).ToList();
+    private void AddQuestion() => Questions.Add(new QuestionDraft("", "text", "", true));
+    private void MoveQuestion(QuestionDraft question, int offset)
+    {
+        var index = Questions.IndexOf(question);
+        var destination = index + offset;
+        if (destination < 0 || destination >= Questions.Count) return;
+        (Questions[index], Questions[destination]) = (Questions[destination], Questions[index]);
+        UpdateQuestions();
+    }
     private void RemoveQuestion(QuestionDraft question)
     {
         Questions.Remove(question);
         UpdateQuestions();
     }
-    private void UpdateQuestions() => Entry["questions"] = string.Join("\n", Questions
-        .Where(question => !string.IsNullOrWhiteSpace(question.Label))
-        .Select(question => question.Label.Trim() + (question.YesNo ? "|simnao" : "")));
+    private void UpdateQuestions()
+    {
+        var questions = Questions.Where(question => !string.IsNullOrWhiteSpace(question.Label))
+            .Select((question, index) => new AnamnesisQuestion(index.ToString(CultureInfo.InvariantCulture), question.Label.Trim(),
+                question.Type == "boolean", question.Help.Trim(), question.Required, question.Type)).ToArray();
+        Entry["questions"] = questions.Length == 0 ? "" : "schema:" + System.Text.Json.JsonSerializer.Serialize(questions);
+    }
 }

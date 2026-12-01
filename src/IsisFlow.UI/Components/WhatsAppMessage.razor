@@ -7,7 +7,7 @@
 else if (Phone == "") { <p>Informe um telefone brasileiro válido no cadastro do paciente.</p> }
 else
 {
-    <p>@Patient["name"] · @Patient["phone"]</p><label>Mensagem<textarea rows="6" @bind="message"></textarea></label><p class="muted">O link abre o WhatsApp com o telefone e o texto preenchidos. Confira o destinatário e confirme o envio no WhatsApp.</p><a class="button-link primary" href="@Link" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a><button @onclick="RecordContact" disabled="@saved">Registrar contato realizado</button><p role="status">@feedback</p>
+    <p>@Patient["name"] · @ContactNumber</p><label>Mensagem<textarea rows="6" @bind="message"></textarea></label><p class="muted">O link abre o WhatsApp com o telefone e o texto preenchidos. Confira o destinatário e confirme o envio no WhatsApp.</p><a class="button-link primary" href="@Link" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a><button @onclick="RecordContact" disabled="@saved">Registrar contato realizado</button><p role="status">@feedback</p>
 }
 </section></div>
 @code {
@@ -16,11 +16,12 @@ else
     [Parameter] public EventCallback Closed { get; set; }
     private string message="",feedback="";
     private bool saved;
+    private string ContactNumber => Patient["whatsapp"] != "" ? Patient["whatsapp"] : Patient["phone"];
     private string Phone
     {
         get
         {
-            var digits=new string(Patient["phone"].Where(char.IsAsciiDigit).ToArray());
+            var digits=new string(ContactNumber.Where(char.IsAsciiDigit).ToArray());
             if(digits.Length is 10 or 11) return "55"+digits;
             return digits.Length is 12 or 13 && digits.StartsWith("55",StringComparison.Ordinal) ? digits : "";
         }

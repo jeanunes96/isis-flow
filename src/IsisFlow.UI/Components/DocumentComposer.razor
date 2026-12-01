@@ -21,11 +21,16 @@
     {
         @foreach (var question in questions)
         {
-            <label>@question.Label
+            <label>@question.Label @if (question.Required) { <span aria-label="Obrigatória">*</span> }
+            @if (question.Help != "") { <small>@question.Help</small> }
             @if (question.YesNo)
             {
                 <select value="@answers[question.Id]" @onchange="e => ChangeAnswer(question.Id, e.Value?.ToString() ?? string.Empty)"><option value="">Selecionar resposta</option><option>Não</option><option>Sim</option><option>Não informado</option></select>
             }
+            else if (question.Type == "date")
+            { <input type="date" value="@answers[question.Id]" @onisischange="e => ChangeAnswer(question.Id, e.Value?.ToString() ?? string.Empty)" /> }
+            else if (question.Type == "number")
+            { <input type="number" step="any" value="@answers[question.Id]" @onchange="e => ChangeAnswer(question.Id, e.Value?.ToString() ?? string.Empty)" /> }
             else { <textarea rows="2" value="@answers[question.Id]" @onchange="e => ChangeAnswer(question.Id, e.Value?.ToString() ?? string.Empty)"></textarea> }
             </label>
             @if (question.YesNo && answers[question.Id] == "Sim")
@@ -34,13 +39,13 @@
             }
         }
     }
-    else { <label>Texto do documento<textarea rows="14" @bind="body"></textarea></label> }
+    else { <DocumentTextEditor @bind-Value="body" AutomaticFields="true" /> }
     <button class="primary" @onclick="Prepare">Revisar conteúdo para assinatura</button>
 }
 else
 {
     <p class="muted">Confira o texto final com o paciente. As duas assinaturas serão vinculadas a este conteúdo e à versão do modelo.</p>
-    <article class="document-preview"><h3>@Template["name"]</h3><p>Paciente @patientName · CPF @patientCpf</p><p>Profissional @professional</p><div style="white-space:pre-wrap">@resolvedBody</div></article>
+    <article class="document-preview"><h3>@Template["name"]</h3><p>Paciente @patientName · CPF @patientCpf</p><p>Profissional @professional</p>@if (IsAnamnesis) { <div style="white-space:pre-wrap">@resolvedBody</div> } else { <FormattedDocument Text="@resolvedBody" /> }</article>
     <h3>Assinatura do paciente</h3>
     <canvas id="patient-document-signature" width="800" height="220" aria-label="Assinatura do paciente"></canvas>
     <button @onclick='() => JS.InvokeVoidAsync("isisUi.clearCanvas", "patient-document-signature").AsTask()'>Limpar assinatura do paciente</button>
@@ -93,7 +98,7 @@ else
         var patient = State.Rows("Patients").SingleOrDefault(row => row.Id == patientId);
         if (patient is null || patient["status"] == "Arquivado" || string.IsNullOrWhiteSpace(professional)) { error = "Selecione um paciente ativo e identifique a profissional."; return; }
         if (Template["status"] != "Aprovado") { error = "O modelo deve ser aprovado pela profissional."; return; }
-        if (IsAnamnesis && questions.Any(question => string.IsNullOrWhiteSpace(answers[question.Id]))) { error = "Responda todas as perguntas. Use Não informado quando aplicável."; return; }
+        if (IsAnamnesis && questions.Any(question => question.Required && string.IsNullOrWhiteSpace(answers[question.Id]))) { error = "Responda às perguntas obrigatórias. Use Não informado quando aplicável."; return; }
         patientName = patient["name"]; patientCpf = patient["cpf"];
         var source = IsAnamnesis ? DocumentContent.AnswerText(questions, answers, details) : body;
         var today = ClinicClock.Today;
@@ -133,8 +138,9 @@ else
             document["patient"] = patientId; document["name"] = Template["name"]; document["body"] = resolvedBody;
             document["professional"] = professional; document["date"] = signedAt; document["template"] = Template.Id;
             document["signature"] = patientSignature; document["professionalSignature"] = professionalSignature;
+            document["formatting"] = IsAnamnesis ? "" : "simple-markup";
             document["canonicalPayload"] = payload; document["hash"] = await JS.InvokeAsync<string>("isisUi.sha256", payload);
-            var pdf = await JS.InvokeAsync<JsonElement>("isisPdf.signed", document["name"], resolvedBody, patientSignature, professionalSignature, document["hash"], signedAt);
+            var pdf = await JS.InvokeAsync<JsonElement>("isisPdf.signed", document["name"], resolvedBody, patientSignature, professionalSignature, document["hash"], signedAt, !IsAnamnesis);
             document["pdf"] = pdf.GetProperty("data").GetString()!;
             document["pdfHash"] = pdf.GetProperty("hash").GetString()!;
             var mutations = new List<VaultMutation> { new("SignedDocuments", document.Id, document) };

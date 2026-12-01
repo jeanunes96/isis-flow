@@ -6,7 +6,7 @@
     <label>Paciente *<select @bind='Entry["patient"]'><option value="">Selecionar</option>@foreach (var patient in State.Rows("Patients").Where(p => p["status"] != "Arquivado")){<option value="@patient.Id">@patient["name"]</option>}</select></label>
     <label>Título *<input @bind='Entry["name"]' /></label>
     <label>Validade *<input type="date" value='@Entry["validUntil"]' @onisischange='e => Entry["validUntil"] = e.Value?.ToString() ?? ""' /></label>
-    <label>Situação<select @bind='Entry["status"]'><option>Rascunho</option><option>Enviado</option><option>Aprovado</option><option>Recusado</option></select></label>
+    <label>Situação<select @bind='Entry["status"]'><option>Rascunho</option><option>Pendente</option><option>Enviado</option><option>Aprovado</option><option>Recusado</option></select></label>
 </div>
 <h3>Procedimentos</h3>
 <div class="actions">

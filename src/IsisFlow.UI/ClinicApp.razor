@@ -64,7 +64,7 @@ else if(special == "reports")
 }
 else if(active?.Store is "ConsentTemplates" or "AnamnesisTemplates")
 {
-    <TemplateLibrary @key="active.Store" Store="@active.Store" SelectStore="OpenTemplateLibrary" Edit="Edit" Fill="PrepareDocument" StartDraft="StartTemplateDraft" />
+    <TemplateLibrary @key="active.Store" Store="@active.Store" Entries="State.Rows(active.Store)" SelectStore="OpenTemplateLibrary" Edit="Edit" Fill="PrepareDocument" StartDraft="StartTemplateDraft" />
 }
 else if(active is null)
 {

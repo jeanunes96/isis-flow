@@ -6,7 +6,8 @@ const commonReferences = { patient: 'Patients', procedure: 'Procedures', appoint
     transaction: 'FinancialTransactions', clinicalRecord: 'ClinicalRecords', quoteId: 'Quotes' };
 const numericFields = new Set(['amount', 'paid', 'fee', 'price', 'cost', 'discount', 'minimum', 'duration',
     'quantity', 'installments', 'returnDays', 'total', 'idleMinutes', 'backupDays']);
-const dateFields = new Set(['birth', 'date', 'return', 'expires', 'validUntil']);
+const dateFields = new Set(['birth', 'date', 'return', 'expires', 'validUntil', 'productExpiry']);
+const questionTypes = new Set(['text', 'boolean', 'number', 'date']);
 
 function invalid(store, detail) { throw new Error(`Backup inconsistente em ${store}. ${detail}`); }
 function fieldsOf(row) { return row?.fields ?? row?.Fields; }
@@ -78,6 +79,20 @@ export function validateClinicalRelations(tables) {
             if (store === 'InventoryMovements') reference(store, 'batch', 'ProductBatches', fields.batch, true);
             if (store === 'PaymentInstallments') reference(store, 'transaction', 'FinancialTransactions', fields.transaction, true);
             if (store === 'ClinicalRecordRevisions') reference(store, 'recordId', 'ClinicalRecords', fields.recordId, true);
+            if (store === 'AnamnesisTemplates' && fields.questions?.startsWith('schema:')) {
+                const questions = readArray(fields.questions.slice(7), store, 'questions');
+                if (!questions.length || new Set(questions.map(question => question?.Id)).size !== questions.length ||
+                    questions.some(question => typeof question?.Id !== 'string' || !question.Id ||
+                        typeof question.Label !== 'string' || !question.Label.trim() || typeof question.Help !== 'string' ||
+                        typeof question.Required !== 'boolean' || !questionTypes.has(question.Type) ||
+                        question.YesNo !== (question.Type === 'boolean')))
+                    invalid(store, 'O formulário de anamnese possui perguntas inválidas.');
+            }
+            if (store === 'FacialMappings' && fields.photo) {
+                reference(store, 'photo', 'Photos', fields.photo, true);
+                if (fieldsOf(indexes.Photos.get(fields.photo))?.patient !== fields.patient)
+                    invalid(store, 'A fotografia não pertence ao paciente do mapa.');
+            }
             if (fields.patient && fields.appointment) {
                 const appointment = fieldsOf(indexes.Appointments.get(fields.appointment));
                 if (appointment?.patient && appointment.patient !== fields.patient)

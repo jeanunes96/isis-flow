@@ -9,8 +9,9 @@ public static class AppRelease
     public static DateOnly Date { get; } = DateOnly.ParseExact(Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(item => item.Key == "ReleaseDate").Value!, "yyyy-MM-dd");
     public static IReadOnlyList<string> Changes { get; } = Array.AsReadOnly(new[]
     {
-        "Biblioteca de documentos e anamneses com modelos prontos, pesquisa e filtros.",
-        "Editor de documentos com campos automáticos e editor visual de perguntas.",
-        "Preenchimento de modelos aprovados diretamente no histórico do paciente."
+        "Formatação de documentos e perguntas configuráveis na anamnese.",
+        "Cadastro de pacientes com endereço estruturado e consulta de CEP no cofre local.",
+        "Fotos no mapa facial, comparativo automático e galeria na ficha do paciente.",
+        "Registro detalhado dos procedimentos realizados e novo PDF de orçamento."
     });
 }

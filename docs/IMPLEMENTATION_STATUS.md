@@ -75,6 +75,14 @@ Testes de componentes e regras abrangem vinculação dos formulários, escape de
 
 Tour interativo de 19 etapas, instruções específicas para todas as áreas e ajuda em formulários, histórico e assinaturas. Três testes de componentes e três cenários de navegador por engine passaram, incluindo reinício e preservação de rascunhos. Conteúdo local disponível offline após preparação do cache.
 
+## Ajustes solicitados pela clínica
+
+1. **Documentos e anamnese.** Editor de texto com barra de formatação e prévia. O documento assinado mantém o texto e sua formatação no PDF. O editor de anamnese permite definir a ordem, o tipo, o texto de apoio e a obrigatoriedade da pergunta. Modelos antigos continuam legíveis.
+2. **Pacientes.** Dados pessoais, contatos e endereço estruturados. Quando um CEP já tem endereço completo e consistente no cofre, o formulário preenche os campos em branco. CEPs desconhecidos dependem de preenchimento manual. O app não consulta serviços externos.
+3. **Mapa e fotografias.** Importação na tela do mapa, opção de usar a foto como fundo das marcações e comparativo automático do antes e depois dentro do mesmo vínculo de atendimento. O histórico da paciente inclui a galeria.
+4. **Procedimentos realizados.** O prontuário registra nome, marca, lote, validade, quantidade, data e região. O controle de estoque por lote continua vinculado à finalização do atendimento.
+5. **Orçamentos.** Situação Pendente e PDF com procedimentos, quantidades, valores unitários, subtotais, desconto, total e parcelas.
+
 ## Biblioteca de templates
 
 Documentos e anamneses têm uma biblioteca com pesquisa, filtros e acesso ao editor. O catálogo reúne os 23 temas observados na referência e os modelos locais anteriores. Cada seleção abre um rascunho editável. Modelos aprovados podem ser preenchidos diretamente no histórico do paciente. O editor digital insere campos automáticos, e o editor de anamnese permite montar perguntas de texto ou sim/não. Posicionamento de campos sobre PDF e assinatura remota permanecem fora desta implementação.

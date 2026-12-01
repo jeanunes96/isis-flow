@@ -1,5 +1,3 @@
-@inject ClinicState State
-
 <section class="panel" aria-label="Biblioteca de modelos">
     <div class="actions">
         <button class="@(Store == "ConsentTemplates" ? "primary" : "")" aria-pressed="@(Store == "ConsentTemplates")" @onclick='() => SelectStore.InvokeAsync("ConsentTemplates")'>Modelos de documentos</button>
@@ -55,6 +53,7 @@
 
 @code {
     [Parameter, EditorRequired] public string Store { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<ClinicEntry> Entries { get; set; } = [];
     [Parameter] public EventCallback<string> SelectStore { get; set; }
     [Parameter] public EventCallback<ClinicEntry> Edit { get; set; }
     [Parameter] public EventCallback<ClinicEntry> Fill { get; set; }
@@ -64,9 +63,9 @@
     private string libraryCategory = "", catalogCategory = "Harmonização";
     private List<ClinicEntry> Catalog = [];
     private string[] Categories => Catalog.Select(row => row["category"])
-        .Concat(State.Rows(Store).Select(row => row["category"])).Where(value => value != "").Distinct().ToArray();
+        .Concat(Entries.Select(row => row["category"])).Where(value => value != "").Distinct().ToArray();
     protected override void OnInitialized() => Catalog = Store == "AnamnesisTemplates" ? [StandardTemplates.Anamnesis()] : StandardTemplates.DocumentCatalog().ToList();
-    private List<ClinicEntry> Rows => State.Rows(Store)
+    private List<ClinicEntry> Rows => Entries
         .Where(row => row["name"].Contains(query.Trim(), StringComparison.CurrentCultureIgnoreCase)
             && (libraryCategory == "" || row["category"] == libraryCategory)
             && (status == "" ? row["status"] != "Versão anterior" : row["status"] == status))

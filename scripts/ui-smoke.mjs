@@ -41,7 +41,7 @@ try {
   await page.getByRole('navigation').getByRole('button', { name: 'Pacientes', exact: true }).click();
   await page.getByRole('button', { name: 'Novo paciente', exact: true }).click();
   await page.getByLabel('Nome completo').fill('Paciente Fictícia de Teste');
-  await page.getByLabel('Telefone / WhatsApp').fill('11900000000');
+  await page.getByLabel('Telefone', { exact: true }).fill('11900000000');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await page.getByRole('cell', { name: /Paciente Fictícia de Teste/ }).waitFor();
   results.push('Cadastro de paciente com persistência real');

@@ -235,6 +235,7 @@ public partial class ClinicApp
         if (existing is not null) { Navigate(Modules.All.Single(m => m.Store == "ClinicalRecords")); Edit(existing); return; }
         appointment = appointment.Copy(); appointment["status"] = "Em atendimento"; await State.SaveAsync("Appointments", appointment);
         Navigate(Modules.All.Single(m => m.Store == "ClinicalRecords")); NewEntry(); editing!.Id = appointment.Id; editing["patient"] = appointment["patient"]; editing["appointment"] = appointment.Id;
+        editing["performedProcedure"] = State.Name("Procedures", appointment["procedure"]);
     });
     private decimal StockBalance(string batchId) => State.Rows("InventoryMovements").Where(row => row["batch"] == batchId).Sum(row => row.Number("quantity"));
     private void MoveStock(ClinicEntry batch) { stockBatch = batch; stockChange = 0; stockReason = ""; stockType = "Ajuste"; }
@@ -312,7 +313,27 @@ public partial class ClinicApp
         await State.Vault.DownloadAsync("relatorio.csv", "\uFEFF" + string.Join("\r\n", lines), "text/csv;charset=utf-8");
     });
     private Task PrintReport() => JS.InvokeVoidAsync("isisUi.printDocument", "Relatório", string.Join("\n\n", FilterPeriod(State.Rows(reportStore)).Select(r => string.Join("\n", r.Fields.Select(f => $"{f.Key}: {f.Value}")))), "", "").AsTask();
-    private Task PrintEntry() => JS.InvokeVoidAsync("isisUi.printDocument", active!.Title, string.Join("\n\n", active.Fields.Select(f => $"{f.Label}\n{editing![f.Key]}")), "", "").AsTask();
+    private Task PrintEntry() => Run(async () =>
+    {
+        var entry = editing!;
+        if (active!.Store != "Quotes")
+        {
+            await JS.InvokeVoidAsync("isisUi.printDocument", active.Title, string.Join("\n\n", active.Fields.Select(field => $"{field.Label}\n{entry[field.Key]}")), "", "");
+            return;
+        }
+        State.Validate("Quotes", entry);
+        var lines = QuoteCalculation.Read(entry).Select(line => $"{line.Name}\n{line.Quantity} × {Currency(line.UnitPrice)}  |  Subtotal {Currency(Money.Total(line.Quantity, line.UnitPrice, 0))}");
+        var installments = Money.Split(entry.Number("total"), (int)entry.Number("installments"));
+        var summary = string.Join("\n\n", new[]
+        {
+            $"{State.ClinicName}\nPaciente: {State.Name("Patients", entry["patient"])}\nValidade: {DisplayDate(entry["validUntil"]).Split(' ')[0]}",
+            string.Join("\n\n", lines),
+            $"Valor bruto: {Currency(entry.Number("amount"))}\nDesconto: {Currency(entry.Number("discount"))}\nTotal: {Currency(entry.Number("total"))}",
+            $"Pagamento: {string.Join(" · ", installments.Select(Currency))}\n{entry["conditions"]}",
+            entry["notes"]
+        }.Where(section => !string.IsNullOrWhiteSpace(section)));
+        await JS.InvokeVoidAsync("isisPdf.quote", entry["name"], summary);
+    });
     public async ValueTask DisposeAsync() { reference?.Dispose(); await State.Vault.DisposeAsync(); }
 }
 

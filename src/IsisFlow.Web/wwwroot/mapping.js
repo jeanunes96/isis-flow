@@ -7,9 +7,16 @@
     return { x: Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)), y: Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height)) };
   }
   window.isisMapping = {
-    prepare(id, view, geometry) {
+    async prepare(id, view, geometry, source) {
       const canvas = document.getElementById(id);
-      state = { canvas, view, marks: geometry || [], undo: [], redo: [], mode: 'point', color: '#9a4960', units: 0, note: '', selected: -1 };
+      let background;
+      if (source) {
+        background = new Image();
+        background.src = source;
+        await background.decode();
+        if (!canvas.isConnected) return;
+      }
+      state = { canvas, view, background, marks: geometry || [], undo: [], redo: [], mode: 'point', color: '#9a4960', units: 0, note: '', selected: -1 };
       canvas.style.touchAction = 'none';
       canvas.onpointerdown = event => {
         canvas.setPointerCapture(event.pointerId);
@@ -46,14 +53,27 @@
       if (!state) throw new Error('Inicie o mapa primeiro.');
       return { view: state.view, geometry: clone(state.marks), total: Math.round(state.marks.reduce((sum, mark) => sum + mark.units, 0) * 100) / 100, image: state.canvas.toDataURL('image/png') };
     },
-    exportPng() { if (!state) return; const link = document.createElement('a'); link.download = 'isis-mapa-facial.png'; link.href = state.canvas.toDataURL('image/png'); link.click(); }
+    exportPng() { if (!state) return; const link = document.createElement('a'); link.download = 'isis-mapa-facial.png'; link.href = state.canvas.toDataURL('image/png'); link.click(); },
+    clear() {
+      if (!state) return;
+      const { canvas } = state;
+      canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null;
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      canvas.style.touchAction = '';
+      state = undefined;
+    }
   };
-  window.addEventListener('isis-vault-locked', () => { if (state) state.canvas.getContext('2d').clearRect(0, 0, 600, 700); state = undefined; });
+  window.addEventListener('isis-vault-locked', window.isisMapping.clear);
   function render() {
     const context = state.canvas.getContext('2d');
     context.fillStyle = '#fff'; context.fillRect(0, 0, 600, 700);
     context.strokeStyle = '#bba8a0'; context.lineWidth = 3; context.beginPath();
-    if (state.view === 'Frontal') {
+    if (state.background) {
+      const image = state.background;
+      const scale = Math.min(600 / image.width, 700 / image.height);
+      const width = image.width * scale, height = image.height * scale;
+      context.drawImage(image, (600 - width) / 2, (700 - height) / 2, width, height);
+    } else if (state.view === 'Frontal') {
       context.ellipse(300, 310, 155, 225, 0, 0, Math.PI * 2); context.stroke(); context.beginPath();
       context.ellipse(240, 280, 30, 12, 0, 0, Math.PI * 2); context.moveTo(390, 280); context.ellipse(360, 280, 30, 12, 0, 0, Math.PI * 2);
       context.moveTo(300, 295); context.lineTo(280, 370); context.lineTo(315, 370);

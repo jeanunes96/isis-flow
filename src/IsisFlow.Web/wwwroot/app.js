@@ -2,6 +2,27 @@
   const drawings = new Map();
   let bridge;
   window.isisUi = {
+    formatDocumentText(editor, prefix, suffix, replace) {
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      const selected = editor.value.slice(start, end);
+      if (!replace && (prefix === '# ' || prefix === '- ')) {
+        const lineStart = start === 0 ? 0 : editor.value.lastIndexOf('\n', start - 1) + 1;
+        const lineEndIndex = editor.value.indexOf('\n', Math.max(start, end - 1));
+        const lineEnd = lineEndIndex < 0 ? editor.value.length : lineEndIndex;
+        const lines = editor.value.slice(lineStart, lineEnd).split('\n');
+        const remove = lines.every(line => line.startsWith(prefix));
+        editor.setRangeText(lines.map(line => {
+          const text = line.replace(/^(# |- )/, '');
+          return remove ? text : prefix + text;
+        }).join('\n'), lineStart, lineEnd, 'end');
+      } else {
+        editor.setRangeText(prefix + (replace ? '' : selected) + suffix, start, end, 'end');
+        if (start === end && suffix) editor.setSelectionRange(start + prefix.length, start + prefix.length);
+      }
+      editor.focus();
+      return editor.value;
+    },
     connect(reference) {
       bridge = reference;
       window.addEventListener('isis-vault-locked', () => { drawings.clear(); bridge.invokeMethodAsync('VaultLocked'); });

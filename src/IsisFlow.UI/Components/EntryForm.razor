@@ -3,6 +3,11 @@
 {
     <label class="@(field.Type == "textarea" ? "wide" : "")">@field.Label @(field.Required ? "*" : "")
     @if (field.Type == "textarea") { <textarea rows="4" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty"></textarea> }
+    else if (Spec.Store == "Patients" && field.Key == "cep")
+    {
+        <input inputmode="numeric" autocomplete="postal-code" value='@Entry["cep"]' @onchange="UpdateCep" />
+        <small role="status">@cepMessage</small>
+    }
     else if (field.Type is "patient" or "procedure" or "product" or "supplier" or "consent")
     {
         var store = field.Type switch { "patient" => "Patients", "procedure" => "Procedures", "product" => "Products", "supplier" => "Suppliers", _ => "ConsentTemplates" };
@@ -19,4 +24,31 @@
     [Parameter, EditorRequired] public ClinicEntry Entry { get; set; } = default!;
     [Parameter] public bool ReadOnlyIdentity { get; set; }
     [Inject] public ClinicState State { get; set; } = default!;
+    private static readonly string[] AddressFields = ["address", "district", "city", "region"];
+    private string cepMessage = "";
+
+    private void UpdateCep(ChangeEventArgs change)
+    {
+        var cep = ClinicState.CepDigits(change.Value?.ToString() ?? "");
+        Entry["cep"] = cep;
+        cepMessage = "";
+        if (cep == "") return;
+        if (cep.Length != 8)
+        {
+            cepMessage = "Informe os oito dígitos do CEP.";
+            return;
+        }
+
+        var matches = State.Rows("Patients").Where(row => row.Id != Entry.Id && ClinicState.CepDigits(row["cep"]) == cep
+            && AddressFields.All(key => row[key] != "")).ToArray();
+        var candidate = matches.FirstOrDefault();
+        if (candidate is null || matches.Any(row => AddressFields.Any(key => !string.Equals(row[key].Trim(), candidate[key].Trim(), StringComparison.CurrentCultureIgnoreCase))))
+        {
+            cepMessage = "Sem endereço local confirmado para este CEP. Preencha manualmente.";
+            return;
+        }
+        foreach (var key in AddressFields)
+            if (Entry[key] == "") Entry[key] = candidate[key];
+        cepMessage = "Confira o endereço recuperado do cadastro local.";
+    }
 }

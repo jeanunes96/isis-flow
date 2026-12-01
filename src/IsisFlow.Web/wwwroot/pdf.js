@@ -1,6 +1,6 @@
 (() => {
   const hashBytes = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
-  function make(title, body, patientSignature, professionalSignature, contentHash, signedAt) {
+  function make(title, body, patientSignature, professionalSignature, contentHash, signedAt, formatted = false) {
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
     pdf.setProperties({ title, subject: 'Documento local ISIS Flow', creator: 'ISIS Flow' });
@@ -12,7 +12,33 @@
     for (const line of pdf.splitTextToSize(String(title), 172)) { advance(7); pdf.text(line, 18, y); y += 7; }
     y += 4; pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);
     for (const paragraph of String(body).split('\n')) {
-      for (const line of pdf.splitTextToSize(paragraph || ' ', 172)) { advance(5); pdf.text(line, 18, y); y += 5; }
+      const heading = formatted && paragraph.startsWith('# ');
+      const bullet = formatted && paragraph.startsWith('- ');
+      const text = heading ? paragraph.slice(2) : bullet ? '• ' + paragraph.slice(2) : paragraph;
+      if (heading) pdf.setFontSize(12);
+      let x = 18;
+      advance(5);
+      const segments = formatted && !heading && !bullet ? text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/) : [text];
+      for (const segment of segments) {
+        const bold = segment.startsWith('**') && segment.endsWith('**') && segment.length > 4;
+        const italic = !bold && segment.startsWith('*') && segment.endsWith('*') && segment.length > 2;
+        const styled = formatted && !heading && !bullet;
+        pdf.setFont('helvetica', heading || (styled && bold) ? 'bold' : styled && italic ? 'italic' : 'normal');
+        const content = styled && bold ? segment.slice(2, -2) : styled && italic ? segment.slice(1, -1) : segment;
+        for (const token of content.match(/\s+|\S+/g) ?? []) {
+          if (x + pdf.getTextWidth(token) > 190 && x > 18) { y += 5; advance(5); x = 18; }
+          if (x === 18 && /^\s+$/.test(token)) continue;
+          const lines = pdf.splitTextToSize(token, 172);
+          for (const [index, line] of lines.entries()) {
+            if (index > 0) { y += 5; advance(5); x = 18; }
+            pdf.text(line, x, y);
+            x += pdf.getTextWidth(line);
+          }
+        }
+      }
+      y += 5;
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(10);
       y += 2;
     }
     for (const [label, signature] of [['Paciente', patientSignature], ['Profissional', professionalSignature]]) {
@@ -32,8 +58,11 @@
     return pdf;
   }
   window.isisPdf = {
-    async signed(title, body, patientSignature, professionalSignature, contentHash, signedAt) {
-      const pdf = make(title, body, patientSignature, professionalSignature, contentHash, signedAt);
+    quote(title, body) {
+      make('Orçamento · ' + title, body, '', '', '', '').save('isis-orcamento.pdf');
+    },
+    async signed(title, body, patientSignature, professionalSignature, contentHash, signedAt, formatted) {
+      const pdf = make(title, body, patientSignature, professionalSignature, contentHash, signedAt, formatted);
       const bytes = pdf.output('arraybuffer');
       return { data: pdf.output('datauristring'), hash: await hashBytes(bytes) };
     },

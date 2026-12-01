@@ -44,7 +44,17 @@ try {
 
     await nav('Pacientes'); await button('Novo paciente').click();
     await fill('Nome completo', 'Paciente Clínica Fictícia');
+    await fill('CEP', '01001-000');
+    await fill('Rua', 'Rua Fictícia');
+    await fill('Bairro', 'Bairro Fictício');
+    await fill('Cidade', 'São Paulo');
+    await fill('Estado (UF)', 'SP');
     await save();
+    await button('Novo paciente').click();
+    await fill('CEP', '01001000');
+    await dialog().getByLabel('CEP', { exact: false }).press('Tab');
+    assert.equal(await dialog().getByLabel('Rua').inputValue(), 'Rua Fictícia');
+    await dialog().getByRole('button', { name: 'Cancelar', exact: true }).click();
     await nav('Procedimentos'); await button('Novo procedimento').click();
     await fill('Nome', 'Procedimento Fictício');
     await fill('Duração em minutos', '30'); await fill('Preço padrão', '200'); await save();
@@ -52,6 +62,12 @@ try {
     await select('Paciente', 'Paciente Clínica Fictícia'); await select('Procedimento', 'Procedimento Fictício');
     await fill('Data e horário', '2026-12-15T10:00'); await fill('Duração em minutos', '30'); await fill('Valor previsto', '200'); await save();
     await button('Atender').click();
+    assert.equal(await dialog().getByLabel('Nome do procedimento realizado').inputValue(), 'Procedimento Fictício');
+    await fill('Região tratada', 'Região fictícia');
+    await fill('Marca do produto utilizado', 'Marca fictícia');
+    await fill('Lote do produto', '000-FICTÍCIO');
+    await fill('Validade do produto', '2030-12-31');
+    await fill('Quantidade utilizada', '1 mL');
     await fill('Evolução e procedimentos realizados', 'Registro totalmente fictício para teste automatizado.');
     const attachmentImage = await page.screenshot({ clip: { x: 0, y: 0, width: 64, height: 64 } });
     await dialog().getByLabel('Adicionar PDF, JPEG ou PNG', { exact: false }).setInputFiles({ name: 'anexo-ficticio.png', mimeType: 'image/png', buffer: attachmentImage });
@@ -103,6 +119,9 @@ try {
     await fill('Quantidade', '2'); await fill('Desconto no orçamento', '30'); await fill('Parcelas', '3');
     await dialog().getByLabel('Título').click();
     await dialog().getByText(/Total/).filter({ hasText: /370,00/ }).waitFor();
+    const quoteDownload = page.waitForEvent('download');
+    await dialog().getByRole('button', { name: 'Imprimir / salvar PDF', exact: true }).click();
+    assert.equal((await quoteDownload).suggestedFilename(), 'isis-orcamento.pdf');
     await select('Situação', 'Aprovado'); await save();
     await nav('Acompanhamento'); await page.getByText('Plano fictício', { exact: false }).waitFor();
     passed.push('Orçamento com quantidade, desconto, parcelas e conversão em plano');
@@ -118,7 +137,11 @@ try {
     await dialog().getByRole('button', { name: 'Cancelar', exact: true }).click();
     await button('Novo modelo de documento').click();
     await fill('Nome do modelo', 'Consentimento Fictício');
-    await fill('Texto com variáveis', 'Documento apenas de teste para {paciente}, profissional {profissional}, em {data}.');
+    await fill('Texto com variáveis', 'Documento de teste\nDocumento para **{paciente}**, profissional {profissional}, em {data}.');
+    await dialog().getByLabel('Texto com variáveis').evaluate(editor => editor.setSelectionRange(0, 0));
+    await dialog().getByRole('button', { name: 'Título', exact: true }).click();
+    await button('Ver prévia formatada').click();
+    await dialog().getByRole('heading', { name: 'Documento de teste' }).waitFor();
     await select('Revisão profissional', 'Aprovado'); await save();
     await nav('Pacientes'); await button('Histórico').click();
     await dialog().getByRole('button', { name: 'Documentos', exact: true }).click();
@@ -138,6 +161,19 @@ try {
     await dialog().getByRole('button', { name: 'Fechar', exact: true }).click();
     passed.push('Documento com variáveis, revisão e duas assinaturas finalizado no cofre');
 
+    await nav('Anamneses'); await button('Novo modelo de anamnese').click();
+    await fill('Nome do modelo', 'Anamnese fictícia');
+    await button('Adicionar pergunta').click();
+    await fill('Pergunta 1', 'Data fictícia de avaliação');
+    await select('Tipo de resposta', 'Data');
+    await fill('Texto de apoio', 'Escolha uma data de teste');
+    await dialog().getByLabel('Resposta obrigatória').uncheck();
+    await select('Revisão profissional', 'Aprovado'); await save();
+    await button('Preencher').click();
+    assert.equal(await dialog().getByLabel(/Data fictícia de avaliação/).getAttribute('type'), 'date');
+    await dialog().getByText('Escolha uma data de teste').waitFor();
+    await dialog().getByRole('button', { name: 'Fechar', exact: true }).click();
+
     await nav('Mapa facial'); await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente Clínica Fictícia' });
     await button('Iniciar novo mapa').click(); await page.getByLabel('Unidades do ponto').fill('2');
     await page.getByLabel('Observação da marcação').fill('Marcação fictícia');
@@ -150,7 +186,19 @@ try {
     const image = await page.screenshot({ clip: { x: 0, y: 0, width: 64, height: 64 } });
     await page.getByLabel('Importar da galeria', { exact: false }).setInputFiles({ name: 'imagem-ficticia.png', mimeType: 'image/png', buffer: image });
     await page.getByRole('heading', { name: 'Histórico de fotografias' }).waitFor();
-    passed.push('Importação de imagem fictícia e persistência na galeria protegida');
+    await page.getByLabel('Classificação').selectOption('Depois');
+    await page.getByLabel('Importar da galeria', { exact: false }).setInputFiles({ name: 'depois-ficticia.png', mimeType: 'image/png', buffer: image });
+    await page.getByRole('button', { name: 'Ver sobreposição' }).waitFor();
+    await nav('Mapa facial');
+    await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente Clínica Fictícia' });
+    await page.locator('details').filter({ has: page.getByText('Fotografias do paciente', { exact: true }) }).locator('summary').click();
+    await page.getByRole('heading', { name: 'Histórico de fotografias' }).waitFor();
+    await page.getByLabel('Fundo do mapa').selectOption({ index: 1 });
+    await button('Iniciar novo mapa').click();
+    await page.locator('#mapping-editor').click({ position: { x: 200, y: 150 } });
+    await button('Salvar mapa').click();
+    await page.getByRole('status').filter({ hasText: 'Mapa salvo' }).waitFor();
+    passed.push('Antes e depois montado automaticamente e fotografia usada no mapa facial');
 
     assert.deepEqual(errors, []); assert.deepEqual(external, []);
     await page.screenshot({ path: `TestResults/browser/clinical-${suffix}.png`, fullPage: true });

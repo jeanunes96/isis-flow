@@ -1,0 +1,41 @@
+@inject IJSRuntime JS
+
+<fieldset>
+    <legend>Formatação do documento</legend>
+    <div class="actions">
+        <button @onclick='() => Format("# ", "")'>Título</button>
+        <button @onclick='() => Format("**", "**")'>Negrito</button>
+        <button @onclick='() => Format("*", "*")'>Itálico</button>
+        <button @onclick='() => Format("- ", "")'>Lista</button>
+        <button aria-expanded="@preview" @onclick="() => preview = !preview">@(preview ? "Ocultar prévia" : "Ver prévia formatada")</button>
+    </div>
+    @if (AutomaticFields)
+    {
+        <details><summary>Campos automáticos</summary><div class="actions">
+            @foreach (var (label, token) in DocumentContent.Fields)
+            {
+                <button @onclick='() => Format("{" + token + "}", "", replace: true)'>@label</button>
+            }
+        </div></details>
+    }
+    <label>@Label<textarea @ref="editor" rows="12" value="@Value" @oninput="e => ValueChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)"></textarea></label>
+    @if (preview)
+    {
+        <div class="document-preview"><FormattedDocument Text="@Value" /></div>
+    }
+</fieldset>
+
+@code {
+    [Parameter] public string Label { get; set; } = "Texto do documento";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public bool AutomaticFields { get; set; }
+    private ElementReference editor;
+    private bool preview;
+
+    private async Task Format(string prefix, string suffix, bool replace = false)
+    {
+        var updated = await JS.InvokeAsync<string>("isisUi.formatDocumentText", editor, prefix, suffix, replace);
+        await ValueChanged.InvokeAsync(updated);
+    }
+}
