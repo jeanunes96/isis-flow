@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.3.2 — 30/11/2026
+
+- Editor visual de documentos com títulos, negrito, itálico e listas durante a edição.
+- Tour de Documentos e ajuda do preenchimento atualizados.
+
 ## 0.3.1 — 30/11/2026
 
 - Base pública de CEP para preenchimento de endereço no aparelho após um download inicial.

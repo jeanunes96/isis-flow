@@ -77,7 +77,7 @@ Tour interativo de 19 etapas, instruções específicas para todas as áreas e a
 
 ## Ajustes solicitados pela clínica
 
-1. **Documentos e anamnese.** Editor de texto com barra de formatação e prévia. O documento assinado mantém o texto e sua formatação no PDF. O editor de anamnese permite definir a ordem, o tipo, o texto de apoio e a obrigatoriedade da pergunta. Modelos antigos continuam legíveis.
+1. **Documentos e anamnese.** Editor visual com títulos, negrito, itálico e listas durante a edição. Os campos automáticos entram na posição do cursor, e o documento assinado mantém a formatação no PDF. O tour orienta a criação e o preenchimento. O editor de anamnese permite definir a ordem, o tipo, o texto de apoio e a obrigatoriedade da pergunta. Modelos antigos continuam legíveis.
 2. **Pacientes.** Dados pessoais, contatos e endereço estruturados. O formulário preenche os campos em branco a partir de um endereço consistente do cofre ou da base pública CEP Aberto. Para preparar a base, use **Preparar busca de CEP offline** no cadastro. O download único usa arquivos estáticos do próprio app, tem cerca de 12 MB e cobre 1.137.150 CEPs. A consulta ocorre no aparelho. CEPs ausentes e endereços incompletos permitem preenchimento manual.
 3. **Mapa e fotografias.** Importação na tela do mapa, opção de usar a foto como fundo das marcações e comparativo automático do antes e depois dentro do mesmo vínculo de atendimento. O histórico da paciente inclui a galeria.
 4. **Procedimentos realizados.** O prontuário registra nome, marca, lote, validade, quantidade, data e região. O controle de estoque por lote continua vinculado à finalização do atendimento.

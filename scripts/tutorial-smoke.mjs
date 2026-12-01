@@ -31,6 +31,10 @@ try {
     await page.getByRole('button', { name: 'Como usar esta tela', exact: true }).click();
     await page.locator('.help-panel h2').waitFor();
     assert.ok(await page.locator('.help-panel li').count() >= 3);
+    if (name === 'Documentos') {
+      await page.locator('.help-panel').getByText(/A formatação aparece no próprio texto/).waitFor();
+      await page.locator('.help-panel').getByText(/inseri-lo na posição do cursor/).waitFor();
+    }
     await page.getByRole('button', { name: 'Entendi', exact: true }).click();
   }
   passed.push('Ajuda permanente em todas as áreas principais');

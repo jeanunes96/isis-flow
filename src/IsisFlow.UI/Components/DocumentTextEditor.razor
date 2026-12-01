@@ -2,27 +2,27 @@
 
 <fieldset>
     <legend>Formatação do documento</legend>
-    <div class="actions">
-        <button @onclick='() => Format("# ", "")'>Título</button>
-        <button @onclick='() => Format("**", "**")'>Negrito</button>
-        <button @onclick='() => Format("*", "*")'>Itálico</button>
-        <button @onclick='() => Format("- ", "")'>Lista</button>
-        <button aria-expanded="@preview" @onclick="() => preview = !preview">@(preview ? "Ocultar prévia" : "Ver prévia formatada")</button>
-    </div>
     @if (AutomaticFields)
     {
         <details><summary>Campos automáticos</summary><div class="actions">
             @foreach (var (label, token) in DocumentContent.Fields)
             {
-                <button @onclick='() => Format("{" + token + "}", "", replace: true)'>@label</button>
+                <button type="button" @onmousedown:preventDefault @onclick='() => Format("insertText", "{" + token + "}")'>@label</button>
             }
         </div></details>
     }
-    <label>@Label<textarea @ref="editor" rows="12" value="@Value" @oninput="e => ValueChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)"></textarea></label>
-    @if (preview)
-    {
-        <div class="document-preview"><FormattedDocument Text="@Value" /></div>
-    }
+    <p>@Label</p>
+    <div class="actions document-toolbar" role="group" aria-label="Ferramentas de formatação">
+        <button type="button" @onmousedown:preventDefault @onclick='() => Format("formatBlock", "div")'>Texto normal</button>
+        <button type="button" data-format="heading" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("formatBlock", "h4")'>Título</button>
+        <button type="button" data-format="bold" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("bold")'><strong>Negrito</strong></button>
+        <button type="button" data-format="italic" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("italic")'><em>Itálico</em></button>
+        <button type="button" data-format="insertUnorderedList" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("insertUnorderedList")'>Lista</button>
+        <button type="button" @onmousedown:preventDefault @onclick='() => Format("undo")'>Desfazer</button>
+        <button type="button" @onmousedown:preventDefault @onclick='() => Format("redo")'>Refazer</button>
+    </div>
+    <div @ref="editor" class="document-editor" contenteditable="true" role="textbox" aria-label="@Label"
+         aria-multiline="true" spellcheck="true" @oninput="ReadEditor"></div>
 </fieldset>
 
 @code {
@@ -31,11 +31,16 @@
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     [Parameter] public bool AutomaticFields { get; set; }
     private ElementReference editor;
-    private bool preview;
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender
+        ? JS.InvokeVoidAsync("isisDocumentEditor.initialize", editor, Value).AsTask()
+        : Task.CompletedTask;
 
-    private async Task Format(string prefix, string suffix, bool replace = false)
+    private async Task ReadEditor() =>
+        await ValueChanged.InvokeAsync(await JS.InvokeAsync<string>("isisDocumentEditor.read", editor));
+
+    private async Task Format(string command, string? value = null)
     {
-        var updated = await JS.InvokeAsync<string>("isisUi.formatDocumentText", editor, prefix, suffix, replace);
+        var updated = await JS.InvokeAsync<string>("isisDocumentEditor.format", editor, command, value);
         await ValueChanged.InvokeAsync(updated);
     }
 }

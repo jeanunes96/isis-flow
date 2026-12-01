@@ -18,13 +18,14 @@
       if (heading) pdf.setFontSize(12);
       let x = 18;
       advance(5);
-      const segments = formatted && !heading && !bullet ? text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/) : [text];
+      const segments = formatted ? text.split(/(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*)/) : [text];
       for (const segment of segments) {
-        const bold = segment.startsWith('**') && segment.endsWith('**') && segment.length > 4;
-        const italic = !bold && segment.startsWith('*') && segment.endsWith('*') && segment.length > 2;
-        const styled = formatted && !heading && !bullet;
-        pdf.setFont('helvetica', heading || (styled && bold) ? 'bold' : styled && italic ? 'italic' : 'normal');
-        const content = styled && bold ? segment.slice(2, -2) : styled && italic ? segment.slice(1, -1) : segment;
+        const markup = formatted ? /^(\*{1,3})([^*]+)\1$/.exec(segment) : null;
+        const count = markup?.[1].length ?? 0;
+        const bold = heading || count >= 2;
+        const italic = count === 1 || count === 3;
+        pdf.setFont('helvetica', bold && italic ? 'bolditalic' : bold ? 'bold' : italic ? 'italic' : 'normal');
+        const content = markup?.[2] ?? segment;
         for (const token of content.match(/\s+|\S+/g) ?? []) {
           if (x + pdf.getTextWidth(token) > 190 && x > 18) { y += 5; advance(5); x = 18; }
           if (x === 18 && /^\s+$/.test(token)) continue;

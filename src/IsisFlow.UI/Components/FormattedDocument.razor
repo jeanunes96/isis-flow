@@ -2,27 +2,30 @@
 {
     if (line.StartsWith("# ", StringComparison.Ordinal))
     {
-        <h4>@line[2..]</h4>
+        <h4>@RenderInline(line[2..])</h4>
     }
     else if (line.StartsWith("- ", StringComparison.Ordinal))
     {
-        <div>• @line[2..]</div>
+        <div>• @RenderInline(line[2..])</div>
     }
     else
     {
-        <div style="white-space:pre-wrap">@foreach (var segment in Inline.Split(line))
-            {
-                if (segment.Length > 4 && segment.StartsWith("**", StringComparison.Ordinal) && segment.EndsWith("**", StringComparison.Ordinal))
-                { <strong>@segment[2..^2]</strong> }
-                else if (segment.Length > 2 && segment.StartsWith('*') && segment.EndsWith('*'))
-                { <em>@segment[1..^1]</em> }
-                else
-                { @segment }
-            }@if (line == "") { <br /> }</div>
+        <div style="white-space:pre-wrap">@RenderInline(line)@if (line == "") { <br /> }</div>
     }
 }
 
 @code {
     [Parameter] public string Text { get; set; } = "";
-    private static readonly System.Text.RegularExpressions.Regex Inline = new(@"(\*\*[^*]+\*\*|\*[^*]+\*)");
+    private static readonly System.Text.RegularExpressions.Regex Inline = new(@"(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*)");
+    private static RenderFragment RenderInline(string text) => @<text>@foreach (var segment in Inline.Split(text))
+    {
+        if (segment.Length > 6 && segment.StartsWith("***", StringComparison.Ordinal) && segment.EndsWith("***", StringComparison.Ordinal))
+        { <strong><em>@segment[3..^3]</em></strong> }
+        else if (segment.Length > 4 && segment.StartsWith("**", StringComparison.Ordinal) && segment.EndsWith("**", StringComparison.Ordinal))
+        { <strong>@segment[2..^2]</strong> }
+        else if (segment.Length > 2 && segment.StartsWith('*') && segment.EndsWith('*'))
+        { <em>@segment[1..^1]</em> }
+        else
+        { @segment }
+    }</text>;
 }
