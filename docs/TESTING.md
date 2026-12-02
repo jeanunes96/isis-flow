@@ -1,5 +1,15 @@
 # Evidências de testes — 29/11/2026
 
+## Incremento 0.6.0 — 01/12/2026
+
+83 testes .NET aprovados (14 Domain, 3 Application, 66 componentes/regras) e 19 verificações estruturais de backup. Novos testes cobrem busca por nome sem acentos, pontuação de telefone/CPF e exclusão de notas privadas da busca superior.
+
+`workspace-smoke.mjs` passou localmente em Chromium/WebKit: cria dados fictícios pela interface, verifica pesquisa/ordenação/situação, agenda diária, filtros combinados, lista de 30 dias, qualidade inicial das fotos, título dos planos e contraste do tema escuro. Percorre as 18 áreas em 1366, 1024, 768 e 390 pixels, sem transbordamento horizontal da página. Capturas em TestResults/browser/workspace-*.png foram inspecionadas. Sem erros JavaScript ou chamadas externas nos fluxos medidos.
+
+Documentos e atendimento passaram nos dois motores. Backup/restauração/offline e tutorial passaram também na execução local Chromium. A pipeline executa a matriz completa em ambos os motores e orientações. Homologação física de iPad e revisão profissional continuam pendentes.
+
+Publicação confirmada pela [pipeline 46790122647](https://github.com/jeanunes96/isis-flow/actions/runs/46790122647), commit 8ea4218a214cf6516d5179c88ed0d302527be9e6, sucesso na tentativa 2. Matriz completa da CI e teste de instalação/offline em produção aprovados. A primeira verificação pós-upload encontrou WASM divergente do manifesto, e a primeira tentativa de navegação não alcançou o atalho novo. Após propagação, a integridade dos 76 arquivos passou; o job de deploy repetido concluiu sem alterar o artefato. Usabilidade das 18 áreas e documentos passaram diretamente em HTTPS tanto no Chromium quanto no WebKit, em novos contextos descartáveis.
+
 ## Incremento 0.5.0 — 01/12/2026
 
 78 testes .NET aprovados (14 Domain, 3 Application, 61 componentes/regras), incluindo variáveis divididas entre trechos de formatação, escape de texto e recusa de estilos inválidos. 19 verificações estruturais de backup, incluindo validação do novo corpo formatado.

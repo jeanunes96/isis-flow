@@ -6,7 +6,7 @@ Atualizado em 01/12/2026. Desenvolvimento em andamento. Nenhum módulo está dec
 
 Revisadas as 18 áreas. Implementados atalhos, busca normalizada, listas com situação/ordenação/contagem, estados vazios claros, cadastro em seções, ações de formulário fixas, agenda com filtros e correção das visões diária/lista, detalhes úteis por tipo de registro e contraste do tema escuro. Corrigidos o título de planos, o seletor de qualidade das fotos e a importação do CSS isolado da barra de versão. Levantamento completo e próximas oportunidades em USABILITY_REVIEW.md.
 
-83 testes .NET passaram. Regressões locais de documentos em Chromium/WebKit e atendimento em Chromium passaram. A revisão de 18 telas em quatro larguras passou nos dois motores antes dos últimos ajustes; nova conferência e publicação em andamento. Evidência final será registrada após conclusão da pipeline e validação HTTPS.
+83 testes .NET e 19 verificações de backup passaram. A matriz completa da CI passou em Chromium/WebKit, incluindo infraestrutura, atualização offline, tour, documentos, atendimento e a nova revisão de 18 telas em quatro larguras. A 0.6.0 foi publicada em https://isis-flow.pages.dev/ pelo commit 8ea4218a214cf6516d5179c88ed0d302527be9e6, pipeline 46790122647, concluída com sucesso na tentativa 2. HTTPS e integridade dos 76 arquivos offline verificados. As suítes de usabilidade e documentos também passaram nos dois motores diretamente em produção. A conferência imediatamente após o primeiro upload encontrou arquivos WASM divergentes do manifesto; após a propagação, a integridade passou, e a repetição somente do job de publicação concluiu com o mesmo artefato. Nenhum dado clínico real foi usado nos testes.
 
 ## Refinamento de modelos 0.5.0
 
