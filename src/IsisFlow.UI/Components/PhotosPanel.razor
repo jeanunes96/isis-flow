@@ -10,7 +10,7 @@
     }
     <label>Classificação<select @bind="kind"><option>Antes</option><option>Depois</option><option>Retorno</option></select></label>
     <label>Data da fotografia<input type="date" @bind:event="onisischange" @bind="photoDate" /></label>
-    <label>Qualidade da imagem<select @bind="quality"><option value="0.95">Alta</option><option value="0.85">Equilibrada</option><option value="0.65">Menor arquivo</option></select></label>
+    <label>Qualidade da imagem<select @bind="quality" @bind:culture="CultureInfo.InvariantCulture"><option value="0.95">Alta</option><option value="0.85">Equilibrada</option><option value="0.65">Menor arquivo</option></select></label>
     <label>Maior dimensão<select @bind="maximumDimension"><option value="2400">2400 pixels</option><option value="1800">1800 pixels</option><option value="1200">1200 pixels</option></select></label>
     <label class="wide">Observações<textarea @bind="notes"></textarea></label>
     <label>Importar da galeria (JPEG ou PNG, até 12 MB)<InputFile OnChange="Import" accept="image/jpeg,image/png" disabled="@busy" /></label>

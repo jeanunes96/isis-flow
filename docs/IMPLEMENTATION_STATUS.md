@@ -2,6 +2,12 @@
 
 Atualizado em 01/12/2026. Desenvolvimento em andamento. Nenhum módulo está declarado pronto para uso clínico.
 
+## Usabilidade e aparência 0.6.0
+
+Revisadas as 18 áreas. Implementados atalhos, busca normalizada, listas com situação/ordenação/contagem, estados vazios claros, cadastro em seções, ações de formulário fixas, agenda com filtros e correção das visões diária/lista, detalhes úteis por tipo de registro e contraste do tema escuro. Corrigidos o título de planos, o seletor de qualidade das fotos e a importação do CSS isolado da barra de versão. Levantamento completo e próximas oportunidades em USABILITY_REVIEW.md.
+
+83 testes .NET passaram. Regressões locais de documentos em Chromium/WebKit e atendimento em Chromium passaram. A revisão de 18 telas em quatro larguras passou nos dois motores antes dos últimos ajustes; nova conferência e publicação em andamento. Evidência final será registrada após conclusão da pipeline e validação HTTPS.
+
 ## Refinamento de modelos 0.5.0
 
 Aplicada a organização das imagens de referência fornecidas em 01/12: catálogo com cartões, ícones e descrições; início com escolha de modelo ou criação em branco; metadados/campos automáticos e ações à esquerda; editor amplo à direita. Salvar/Cancelar permanecem visíveis na lateral no tablet. Cópia de modelo cria novo rascunho sem substituir o original. Seleção por categoria e estados de busca vazia mantidos.

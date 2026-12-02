@@ -9,9 +9,9 @@ public static class AppRelease
     public static DateOnly Date { get; } = DateOnly.ParseExact(Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(item => item.Key == "ReleaseDate").Value!, "yyyy-MM-dd");
     public static IReadOnlyList<string> Changes { get; } = Array.AsReadOnly(new[]
     {
-        "Escolha modelos em cartões com ícones e descrições; crie em branco ou personalize uma cópia.",
-        "Editor reorganizado com campos automáticos à esquerda e Salvar sempre à mão.",
-        "Fonte, tamanho, cor, sublinhado, tachado e alinhamento preservados no documento e no PDF.",
-        "Modelos prontos já abrem com título e identificação formatados."
+        "Visual mais leve, atalhos na página inicial e cadastros organizados em seções.",
+        "Busca de pacientes sem depender de acentos ou pontuação de telefone e CPF.",
+        "Listas com filtro de situação, ordenação e indicação de resultados encontrados.",
+        "Agenda com filtros de procedimento e situação, visão diária ampla e lista de 30 dias."
     });
 }

@@ -14,6 +14,7 @@
 </section>
 <div class="dashboard-grid">
 <section class="panel"><h2>Procedimentos realizados</h2>
+@if(!State.Rows("Appointments").Any(row => row["status"] == "Concluído" && ClinicalMetrics.InPeriod(row["date"], From, To))){<p class="muted">Nenhum atendimento concluído neste período. Os procedimentos aparecerão aqui após a finalização.</p>}
 @foreach(var group in State.Rows("Appointments").Where(row => row["status"] == "Concluído" && ClinicalMetrics.InPeriod(row["date"], From, To)).GroupBy(row => row["procedure"]).OrderByDescending(group => group.Count()))
 {<p>@State.Name("Procedures", group.Key) <strong>@group.Count()</strong></p>}
 </section>

@@ -1,6 +1,8 @@
-<div class="form-grid">
+<div class="form-grid entry-fields">
 @foreach (var field in Spec.Fields)
 {
+    var section = WorkspacePresentation.Section(Spec.Store, field.Key);
+    @if(section != ""){<div class="form-section wide"><h3>@section</h3></div>}
     <label class="@(field.Type == "textarea" ? "wide" : "")">@field.Label @(field.Required ? "*" : "")
     @if (field.Type == "textarea") { <textarea rows="4" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty"></textarea> }
     else if (Spec.Store == "Patients" && field.Key == "cep")
@@ -11,9 +13,9 @@
     else if (field.Type is "patient" or "procedure" or "product" or "supplier" or "consent")
     {
         var store = field.Type switch { "patient" => "Patients", "procedure" => "Procedures", "product" => "Products", "supplier" => "Suppliers", _ => "ConsentTemplates" };
-        <select disabled="@(ReadOnlyIdentity && field.Key == "patient")" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty"><option value="">Selecionar</option>@foreach(var row in State.Rows(store).Where(r => ((field.Type == "consent" ? r["status"] == "Aprovado" : r["status"] is not "Arquivado" and not "Inativo") || r.Id == Entry[field.Key]))){<option value="@row.Id">@row["name"]</option>}</select>
+        <select aria-label="@field.Label" disabled="@(ReadOnlyIdentity && field.Key == "patient")" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty"><option value="">Selecionar</option>@foreach(var row in State.Rows(store).Where(r => ((field.Type == "consent" ? r["status"] == "Aprovado" : r["status"] is not "Arquivado" and not "Inativo") || r.Id == Entry[field.Key]))){<option value="@row.Id">@row["name"]</option>}</select>
     }
-    else if (field.Type == "select") { <select value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty"><option value="">Selecionar</option>@foreach(var option in field.Options ?? []) {<option>@option</option>}</select> }
+    else if (field.Type == "select") { <select aria-label="@field.Label" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty"><option value="">Selecionar</option>@foreach(var option in field.Options ?? []) {<option>@option</option>}</select> }
     else if (field.Type is "date" or "datetime-local" or "time" or "month" or "week") { <input type="@field.Type" step="any" readonly="@((Spec.Store == "FinancialTransactions" && (field.Key is "paid" or "fee" || (field.Key == "splitCount" && State.Rows(Spec.Store).Any(row=>row.Id==Entry.Id)))) || (ReadOnlyIdentity && field.Key == "date"))" value="@Entry[field.Key]" @onisischange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty" /> }
     else { <input type="@field.Type" step="any" readonly="@((Spec.Store == "FinancialTransactions" && (field.Key is "paid" or "fee" || (field.Key == "splitCount" && State.Rows(Spec.Store).Any(row=>row.Id==Entry.Id)))) || (ReadOnlyIdentity && field.Key == "date"))" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty" /> }
     </label>

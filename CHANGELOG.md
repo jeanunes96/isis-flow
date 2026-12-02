@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 0.6.0 — 01/12/2026
+
+- Revisão das 18 áreas com visual uniforme, contraste no tema escuro e atalhos de rotina.
+- Busca de pacientes sem acentos/pontuação; filtros de situação, ordenação e estados vazios nas listas.
+- Agenda diária ampla, filtros combinados e lista de 30 dias sem colunas vazias.
+- Cadastros de pacientes, prontuários e financeiro divididos em seções, com ações visíveis ao rolar.
+- Detalhes úteis nas listas: preços, duração, vencimentos, saldo de lotes e contatos.
+- Correção do título dos planos, seleção de qualidade das fotos e estilos da barra de novidades.
+- Tour atualizado e nova regressão de todas as telas em quatro larguras.
+
 ## 0.5.0 — 01/12/2026
 
 - Fluxo de criação e escolha de modelos redesenhado a partir das imagens de referência.

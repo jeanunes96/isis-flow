@@ -32,7 +32,26 @@ public partial class ClinicApp
     private string paymentMethod = "Pix", paymentReason = "";
     private bool financePeriodEnabled;
     private string financeCategory = "", financePatient = "", financeProcedure = "";
-    private string Title => active?.Title ?? special switch { "backup" => "Backup e segurança", "photos" => "Fotografias e evolução", "mapping" => "Planejamento facial", "reports" => "Relatórios", _ => "Visão geral" };
+    private string Title => active?.Title ?? special switch { "backup" => "Backup e segurança", "photos" => "Fotografias e evolução", "mapping" => "Planejamento facial", "reports" => "Relatórios", "plans" => "Planos de tratamento", _ => "Visão geral" };
+    private string statusFilter = "", sortOrder = "recent";
+    private string PagePurpose => HelpContent.Find(active?.Store ?? (special == "" ? "home" : special)).Purpose;
+    private string NewEntryLabel => active?.Store switch { "Settings" => "Configurar clínica", "Tasks" => "Nova tarefa", _ => $"Novo {active?.Singular}" };
+    private IEnumerable<ClinicEntry> Upcoming => State.Rows("Appointments")
+        .Where(row => DateTime.TryParse(row["date"], out var date) && date >= ClinicClock.Now && row["status"] is not "Cancelado" and not "Concluído" and not "Bloqueado" and not "Não compareceu")
+        .OrderBy(row => row["date"]).Take(6);
+    private IEnumerable<ClinicEntry> VisibleRows
+    {
+        get
+        {
+            var rows = State.Rows(active!.Store).Where(row => row["system"] != "guard" && Match(row, filter)
+                && (statusFilter == "" || row["status"] == statusFilter)
+                && (active.Store != "FinancialTransactions" || MatchFinance(row)));
+            return sortOrder == "name" ? rows.OrderBy(RowName, StringComparer.CurrentCultureIgnoreCase) : rows.OrderByDescending(row => row.UpdatedAt);
+        }
+    }
+    private void ClearFilters() { filter = statusFilter = financeCategory = financePatient = financeProcedure = ""; financePeriodEnabled = false; }
+    private void QuickCreate(string store) { Navigate(Modules.All.Single(module => module.Store == store)); NewEntry(); }
+    private void OpenUpcoming(ClinicEntry row) { Navigate(Modules.All.Single(module => module.Store == "Appointments")); Edit(row); }
     private IEnumerable<ClinicEntry> PeriodMoney => FilterPeriod(State.Rows("FinancialTransactions"));
     protected override async Task OnInitializedAsync()
     {
@@ -93,15 +112,15 @@ public partial class ClinicApp
         backupExported = false;
         return InvokeAsync(StateHasChanged);
     }
-    private void Navigate(ModuleSpec? module) { active = module; special = filter = error = message = search = ""; }
+    private void Navigate(ModuleSpec? module) { active = module; special = error = message = search = ""; ClearFilters(); sortOrder = "recent"; }
     private async Task OpenSpecial(string page)
     {
         Navigate(null); special = page;
         if (page == "backup") await Run(async () => { var storage = await State.Vault.StorageAsync(); storageInfo = $"Espaço utilizado {storage.Usage / 1048576m:N1} MB de {storage.Quota / 1048576m:N0} MB disponíveis para esta origem."; });
     }
-    private bool Match(ClinicEntry row, string term) => term == "" || row.Fields.Values.Any(value => value.Contains(term, StringComparison.CurrentCultureIgnoreCase))
-        || State.Name("Patients", row["patient"]).Contains(term, StringComparison.CurrentCultureIgnoreCase)
-        || State.Name("Procedures", row["procedure"]).Contains(term, StringComparison.CurrentCultureIgnoreCase);
+    private bool Match(ClinicEntry row, string term) => term == "" || row.Fields.Values.Any(value => WorkspacePresentation.Matches(value, term))
+        || WorkspacePresentation.Matches(State.Name("Patients", row["patient"]), term)
+        || WorkspacePresentation.Matches(State.Name("Procedures", row["procedure"]), term);
     private bool MatchFinance(ClinicEntry row)
     {
         var procedure = row["procedure"] != "" ? row["procedure"] : State.Rows("Appointments").SingleOrDefault(appointment => appointment.Id == row["appointment"])?["procedure"] ?? "";
@@ -113,7 +132,21 @@ public partial class ClinicApp
     private static string Currency(decimal amount) => amount.ToString("C2", CultureInfo.GetCultureInfo("pt-BR"));
     private static string DisplayDate(string value) => DateTime.TryParse(value, out var date) ? date.ToString("dd/MM/yyyy HH:mm") : value;
     private string RowName(ClinicEntry row) => row["name"] != "" ? row["name"] : row["patient"] != "" ? State.Name("Patients", row["patient"]) : "Bloqueio de horário";
-    private string RowDetails(ClinicEntry row) => row["date"] != "" ? DisplayDate(row["date"]) : row["amount"] != "" ? Currency(row.Number("amount")) : row["category"];
+    private static string DateLabel(string value) => DateTime.TryParse(value, out var date) ? date.ToString("dd/MM/yyyy") : "Não informada";
+    private string RowDetails(ClinicEntry row) => active?.Store switch
+    {
+        "Patients" => string.Join(" · ", new[] { row["email"], row["city"], row["region"] }.Where(value => value != "")) is { Length: > 0 } contact ? contact : "Contato no cadastro",
+        "Procedures" => $"{Currency(row.Number("price"))} · {row["duration"]} min",
+        "Quotes" => $"{Currency(row.Number("total"))} · Validade {DateLabel(row["validUntil"])}",
+        "FinancialTransactions" => $"{Currency(row.Number("amount"))} · Vence {DateLabel(row["date"])} · Pago {Currency(row.Number("paid"))}",
+        "Products" => $"{row["unit"]} · Estoque mínimo {row["minimum"]}",
+        "ProductBatches" => $"{State.Name("Products", row["product"])} · Saldo {StockBalance(row.Id)} · Validade {DateLabel(row["expires"])}",
+        "Suppliers" => string.Join(" · ", new[] { row["email"], row["contact"] }.Where(value => value != "")),
+        "Appointments" => $"{DisplayDate(row["date"])} · {State.Name("Procedures", row["procedure"])}",
+        "ClinicalRecords" or "Tasks" => DateLabel(row["date"]),
+        "Settings" => row["professional"],
+        _ => row["category"]
+    };
     private void NewEntry()
     {
         if (active?.Store == "Settings" && State.Profile is not null) { Edit(State.Profile); return; }

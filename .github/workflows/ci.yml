@@ -53,6 +53,7 @@ jobs:
           trap 'kill "$server_pid"' EXIT
           for attempt in {1..30}; do curl --silent --fail "$APP_URL" > /dev/null && break || sleep 1; done
           for engine in chromium webkit; do
+            BROWSER_ENGINE="$engine" node scripts/workspace-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/documents-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/infrastructure-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/tutorial-smoke.mjs

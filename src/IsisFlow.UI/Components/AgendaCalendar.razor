@@ -1,28 +1,39 @@
 @inject ClinicState State
-<section class="panel"><div class="section-heading"><div class="actions"><button @onclick="Previous" aria-label="Período anterior">Anterior</button><button @onclick="() => selectedDate=ClinicClock.Today">Hoje</button><button @onclick="Next" aria-label="Próximo período">Próximo</button></div><label class="calendar-view">Visualização<select @bind="view"><option>Diária</option><option>Semanal</option><option>Mensal</option><option>Lista</option></select></label><label>Data<input type="date" @bind:event="onisischange" @bind="selectedDate" /></label></div>
-<div class="calendar @(view=="Mensal" ? "month" : "")">
-@foreach(var date in Dates)
+<section class="panel agenda-panel"><div class="section-heading"><div><h2>@PeriodLabel</h2><small>Toque em um horário para abrir o agendamento.</small></div><div class="actions"><button @onclick="Previous" aria-label="Período anterior">Anterior</button><button @onclick="() => selectedDate=ClinicClock.Today">Hoje</button><button @onclick="Next" aria-label="Próximo período">Próximo</button></div></div>
+<div class="records-toolbar"><label class="calendar-view">Visualização<select @bind="view"><option>Diária</option><option>Semanal</option><option>Mensal</option><option>Lista</option></select></label><label>Data<input type="date" @bind:event="onisischange" @bind="selectedDate" /></label>
+<label>Situação na agenda<select @bind="status"><option value="">Todas as situações</option>@foreach(var option in Modules.All.Single(module=>module.Store=="Appointments").Fields.Single(field=>field.Key=="status").Options!){<option>@option</option>}</select></label>
+<label>Procedimento na agenda<select @bind="procedure"><option value="">Todos os procedimentos</option>@foreach(var item in State.Rows("Procedures").OrderBy(row=>row["name"])){<option value="@item.Id">@item["name"]</option>}</select></label>
+@if(status != "" || procedure != ""){<button @onclick='() => {status = procedure = "";}'>Limpar filtros da agenda</button>}
+</div><p class="results-count" role="status">@PeriodAppointments.Count() agendamento(s) no período exibido</p>
+<div class="calendar @(view == "Mensal" ? "month" : view == "Diária" ? "day" : view == "Lista" ? "list" : "week")">
+@foreach(var date in Dates.Where(date => view != "Lista" || OnDate(date).Any()))
 {
-    <section class="calendar-day"><h3>@date.ToString("ddd, dd/MM")</h3>@foreach(var row in State.Rows("Appointments").Where(r=>DateTime.TryParse(r["date"],out var start)&&start.Date==date.Date).OrderBy(r=>r["date"]))
-    {<button class="calendar-appointment" @onclick="() => Selected.InvokeAsync(row)"><time>@DateTime.Parse(row["date"]).ToString("HH:mm")</time><strong>@(row["status"]=="Bloqueado" ? "Horário bloqueado" : State.Name("Patients",row["patient"]))</strong><small>@State.Name("Procedures",row["procedure"])</small><span>@row["status"]</span></button>}
+    <section class="calendar-day @(date.Date == ClinicClock.Today ? "is-today" : "")"><h3>@date.ToString("ddd, dd/MM") @if(date.Date==ClinicClock.Today){<span>Hoje</span>}</h3>@foreach(var row in OnDate(date))
+    {<button class="calendar-appointment @WorkspacePresentation.Tone(row["status"])" @onclick="() => Selected.InvokeAsync(row)"><time>@DateTime.Parse(row["date"]).ToString("HH:mm")</time><strong>@(row["status"]=="Bloqueado" ? "Horário bloqueado" : State.Name("Patients",row["patient"]))</strong><small>@State.Name("Procedures",row["procedure"])</small><span>@row["status"]</span></button>}
+    @if(!OnDate(date).Any()){<p class="calendar-empty">Sem agendamentos</p>}
     </section>
 }
-</div></section>
+</div>@if(view == "Lista" && !PeriodAppointments.Any()){<div class="empty"><h3>Nenhum agendamento neste período</h3><p>Escolha outra data ou ajuste os filtros acima.</p></div>}</section>
 @code {
     [Parameter] public EventCallback<ClinicEntry> Selected { get; set; }
-    private string view="Semanal";
+    private string view="Semanal", status="", procedure="";
     private DateTime selectedDate=ClinicClock.Today;
+    private string PeriodLabel => view == "Mensal" ? selectedDate.ToString("MMMM 'de' yyyy") : view == "Diária" ? selectedDate.ToString("dddd, dd 'de' MMMM") : $"{Dates.First():dd/MM/yyyy} a {Dates.Last():dd/MM/yyyy}";
+    private IEnumerable<ClinicEntry> PeriodAppointments => State.Rows("Appointments").Where(row => DateTime.TryParse(row["date"], out var date)
+        && date.Date >= Dates.First() && date.Date <= Dates.Last() && (status == "" || row["status"] == status) && (procedure == "" || row["procedure"] == procedure));
+    private IEnumerable<ClinicEntry> OnDate(DateTime date) => PeriodAppointments.Where(row => DateTime.Parse(row["date"]).Date == date.Date).OrderBy(row => row["date"]);
     private IEnumerable<DateTime> Dates
     {
         get
         {
             if(view=="Diária") return [selectedDate.Date];
+            if(view=="Lista") return Enumerable.Range(0,30).Select(day=>selectedDate.Date.AddDays(day));
             if(view=="Mensal") { var first=new DateTime(selectedDate.Year,selectedDate.Month,1); return Enumerable.Range(0,DateTime.DaysInMonth(first.Year,first.Month)).Select(day => first.AddDays(day)); }
             var monday=selectedDate.Date.AddDays(-((7+(int)selectedDate.DayOfWeek-1)%7));
-            return Enumerable.Range(0,view=="Lista" ? 30 : 7).Select(day => monday.AddDays(day));
+            return Enumerable.Range(0,7).Select(day => monday.AddDays(day));
         }
     }
-    private void Previous() => selectedDate=view=="Mensal" ? selectedDate.AddMonths(-1) : selectedDate.AddDays(view=="Diária" ? -1 : -7);
-    private void Next() => selectedDate=view=="Mensal" ? selectedDate.AddMonths(1) : selectedDate.AddDays(view=="Diária" ? 1 : 7);
+    private void Previous() => selectedDate=view=="Mensal" ? selectedDate.AddMonths(-1) : selectedDate.AddDays(view=="Diária" ? -1 : view=="Lista" ? -30 : -7);
+    private void Next() => selectedDate=view=="Mensal" ? selectedDate.AddMonths(1) : selectedDate.AddDays(view=="Diária" ? 1 : view=="Lista" ? 30 : 7);
 }
 
