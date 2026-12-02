@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.5.0 — 01/12/2026
+
+- Fluxo de criação e escolha de modelos redesenhado a partir das imagens de referência.
+- Catálogo com ícones, descrições específicas, busca e categorias; biblioteca com início guiado e criação de cópias.
+- Editor com metadados, campos automáticos e ações na lateral; documento amplo à direita.
+- Formatação persistente de fonte, tamanho, cor, sublinhado, tachado e alinhamento, incluindo PDF.
+- Modelos prontos com título e identificação formatados. Documentos antigos continuam legíveis.
+
 ## 0.4.0 — 30/11/2026
 
 - Documentos com abas, filtros, cartões e catálogo separado por categorias.

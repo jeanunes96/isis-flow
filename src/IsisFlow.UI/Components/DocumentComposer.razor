@@ -94,7 +94,7 @@ else
             ["telefoneclinica"] = State.Profile?["phone"] ?? "", ["data"] = today.ToString("dd/MM/yyyy", culture),
             ["dataextenso"] = today.ToString("d 'de' MMMM 'de' yyyy", culture)
         });
-        if (string.IsNullOrWhiteSpace(resolvedBody)) { error = "Preencha o conteúdo do documento."; return; }
+        if (string.IsNullOrWhiteSpace(RichDocument.Text(resolvedBody))) { error = "Preencha o conteúdo do documento."; return; }
         prepared = initializeSignatures = true;
     }
 

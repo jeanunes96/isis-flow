@@ -1,6 +1,14 @@
 # Estado da implementação
 
-Atualizado em 30/11/2026. Desenvolvimento em andamento. Nenhum módulo está declarado pronto para uso clínico.
+Atualizado em 01/12/2026. Desenvolvimento em andamento. Nenhum módulo está declarado pronto para uso clínico.
+
+## Refinamento de modelos 0.5.0
+
+Aplicada a organização das imagens de referência fornecidas em 01/12: catálogo com cartões, ícones e descrições; início com escolha de modelo ou criação em branco; metadados/campos automáticos e ações à esquerda; editor amplo à direita. Salvar/Cancelar permanecem visíveis na lateral no tablet. Cópia de modelo cria novo rascunho sem substituir o original. Seleção por categoria e estados de busca vazia mantidos.
+
+Fonte, tamanho, cor, sublinhado, tachado e alinhamento agora são preservados em um formato estruturado validado, além de títulos, negrito, itálico e listas. PDF e prévia leem o mesmo conteúdo. Campos automáticos são resolvidos mesmo quando seu texto atravessa trechos de estilos diferentes, com escape de conteúdo. Templates do catálogo abrem formatados; documentos e modelos antigos continuam legíveis. Os textos clínicos continuam próprios e sujeitos à revisão profissional.
+
+78 testes .NET e 19 verificações de backup passaram. Chromium/WebKit validaram estilos salvos/reabertos/exportados e o fluxo clínico assinado. Publicação da 0.5.0 ainda depende da pipeline e confirmação HTTPS; a entrega 0.4.0 abaixo é histórica.
 
 ## Entrega atual: documentos 0.4.0
 

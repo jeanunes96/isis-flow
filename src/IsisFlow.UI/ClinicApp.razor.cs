@@ -316,6 +316,11 @@ public partial class ClinicApp
     private Task PrintEntry() => Run(async () =>
     {
         var entry = editing!;
+        if (active!.Store == "ConsentTemplates")
+        {
+            await JS.InvokeVoidAsync("isisPdf.template", entry["name"], entry["body"]);
+            return;
+        }
         if (active!.Store != "Quotes")
         {
             await JS.InvokeVoidAsync("isisUi.printDocument", active.Title, string.Join("\n\n", active.Fields.Select(field => $"{field.Label}\n{entry[field.Key]}")), "", "");

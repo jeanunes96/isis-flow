@@ -64,6 +64,16 @@ export function validateClinicalRelations(tables) {
             const fields = fieldsOf(row);
             if (!fields || typeof fields !== 'object' || Array.isArray(fields) || Object.values(fields).some(value => typeof value !== 'string'))
                 invalid(store, 'Os campos devem conter texto.');
+            if (fields.body?.startsWith('isis-richtext:1\n')) {
+                let body;
+                try { body = JSON.parse(fields.body.slice('isis-richtext:1\n'.length)); } catch { invalid(store, 'O texto formatado é inválido.'); }
+                if (fields.body.length > 2000000 || !body || !Array.isArray(body.blocks) || body.blocks.length > 10000 || body.blocks.some(block =>
+                    !block || !['paragraph','heading','bullet','number'].includes(block.kind) || !['left','center','right','justify'].includes(block.align) ||
+                    !Array.isArray(block.runs) || block.runs.length > 10000 || block.runs.some(run => !run || typeof run.text !== 'string' ||
+                        ['bold','italic','underline','strike'].some(key => typeof run[key] !== 'boolean') || !['sans','serif','mono'].includes(run.font) ||
+                        !Number.isFinite(run.size) || run.size < 8 || run.size > 48 || !/^#[a-f\d]{6}$/i.test(run.color))))
+                    invalid(store, 'O texto formatado é inválido.');
+            }
             for (const key of ['createdAt', 'updatedAt', 'CreatedAt', 'UpdatedAt'])
                 if (row[key] !== undefined && (typeof row[key] !== 'string' || !validDate(row[key])))
                     invalid(store, 'Os metadados de data são inválidos.');

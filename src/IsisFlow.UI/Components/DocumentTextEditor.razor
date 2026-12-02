@@ -5,43 +5,56 @@
     @if (AutomaticFields || ChildContent is not null)
     {
         <div class="document-sidebar">
+            <div class="document-sidebar-content">
             @ChildContent
             @if (AutomaticFields)
             {
                 <section class="automatic-fields" aria-label="Campos automáticos">
-                    <h3>Campos automáticos</h3><p class="muted">Toque para inserir no ponto em que está escrevendo.</p>
+                    <h3>Campos automáticos</h3><p class="muted">Toque em um campo para inserir no texto.</p>
                     <div class="field-chips">
                         @foreach (var (label, token) in DocumentContent.Fields)
-                        { <button type="button" @onmousedown:preventDefault @onclick='() => Format("insertText", "{" + token + "}")'>@label</button> }
+                        { <button type="button" @onmousedown:preventDefault @onclick='() => Format("insertText", "{" + token + "}")'><DocumentIcon />@label</button> }
                     </div>
                 </section>
             }
+            </div>
+            @Footer
         </div>
     }
     <div class="document-writing">
         @if (AutomaticFields)
         {
-            <label class="document-import">↑ Importar texto de PDF ou Word
-                <small>Arquivo base opcional · até 10 MB · processado neste aparelho</small>
+            <label class="document-import"><span><DocumentIcon Name="upload" />Importar texto de PDF ou Word <span class="import-optional">(opcional)</span></span>
+                <small>O texto será extraído para você editar · até 10 MB</small>
                 <InputFile OnChange="Import" accept=".pdf,.docx" disabled="@importing" />
             </label>
             @if (importMessage != "") { <p class="muted" role="status">@importMessage</p> }
             @if (importError != "") { <p class="error" role="alert">@importError</p> }
         }
-        <div class="document-writing-label"><strong>Conteúdo do template</strong><span class="muted">A formatação aparece enquanto você escreve</span></div>
+        <div class="document-writing-label"><strong>Conteúdo do modelo <span aria-hidden="true">*</span></strong><span class="muted">Edite diretamente no documento</span></div>
         <div class="document-toolbar" role="toolbar" aria-label="Ferramentas de formatação">
             <button type="button" title="Texto normal" @onmousedown:preventDefault @onclick='() => Format("formatBlock", "div")'>Texto normal</button>
             <button type="button" data-format="heading" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("formatBlock", "h4")'>Título</button>
+            <select aria-label="Fonte" title="Fonte" @onchange='e => Format("fontName", e.Value?.ToString())'><option value="Arial">Sans Serif</option><option value="Georgia">Serif</option><option value="Courier New">Monoespaçada</option></select>
+            <select aria-label="Tamanho do texto" title="Tamanho do texto" @onchange='e => Format("fontSize", e.Value?.ToString())'><option value="2">Pequeno</option><option value="3" selected>Normal</option><option value="4">Grande</option><option value="5">Muito grande</option></select>
             <span class="toolbar-divider"></span>
             <button type="button" aria-label="Negrito" title="Negrito (Ctrl+B)" data-format="bold" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("bold")'><strong>B</strong></button>
             <button type="button" aria-label="Itálico" title="Itálico (Ctrl+I)" data-format="italic" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("italic")'><em>I</em></button>
+            <button type="button" aria-label="Sublinhado" title="Sublinhado (Ctrl+U)" data-format="underline" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("underline")'><u>U</u></button>
+            <button type="button" aria-label="Tachado" title="Tachado" data-format="strikeThrough" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("strikeThrough")'><s>S</s></button>
+            <label class="text-color" title="Cor do texto"><span aria-hidden="true">A</span><input type="color" aria-label="Cor do texto" value="#302b32" @onchange='e => Format("foreColor", e.Value?.ToString())' /></label>
             <button type="button" aria-label="Lista" title="Lista com marcadores" data-format="insertUnorderedList" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("insertUnorderedList")'>☷</button>
             <button type="button" aria-label="Lista numerada" title="Lista numerada" data-format="insertOrderedList" aria-pressed="false" @onmousedown:preventDefault @onclick='() => Format("insertOrderedList")'>1. ≡</button>
+            <button type="button" aria-label="Alinhar à esquerda" title="Alinhar à esquerda" data-format="justifyLeft" @onmousedown:preventDefault @onclick='() => Format("justifyLeft")'><DocumentIcon Name="left" /></button>
+            <button type="button" aria-label="Centralizar" title="Centralizar" data-format="justifyCenter" @onmousedown:preventDefault @onclick='() => Format("justifyCenter")'><DocumentIcon Name="center" /></button>
+            <button type="button" aria-label="Alinhar à direita" title="Alinhar à direita" data-format="justifyRight" @onmousedown:preventDefault @onclick='() => Format("justifyRight")'><DocumentIcon Name="right" /></button>
+            <button type="button" aria-label="Justificar" title="Justificar" data-format="justifyFull" @onmousedown:preventDefault @onclick='() => Format("justifyFull")'><DocumentIcon Name="justify" /></button>
+            <button type="button" aria-label="Limpar formatação" title="Limpar formatação do trecho selecionado" @onmousedown:preventDefault @onclick='() => Format("removeFormat")'>Tₓ</button>
             <span class="toolbar-divider"></span>
             <button type="button" aria-label="Desfazer" title="Desfazer" @onmousedown:preventDefault @onclick='() => Format("undo")'>↶</button>
             <button type="button" aria-label="Refazer" title="Refazer" @onmousedown:preventDefault @onclick='() => Format("redo")'>↷</button>
         </div>
-        <div @ref="editor" class="document-editor" contenteditable="true" role="textbox" aria-label="@Label" aria-multiline="true" spellcheck="true" @oninput="ReadEditor"></div>
+        <div @ref="editor" class="document-editor" contenteditable="true" role="textbox" aria-label="@Label" aria-multiline="true" spellcheck="true" data-placeholder="Comece a escrever seu documento aqui…" @oninput="ReadEditor"></div>
     </div>
 </div>
 
@@ -51,6 +64,7 @@
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     [Parameter] public bool AutomaticFields { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
     private ElementReference editor;
     private bool importing, disposed;
     private string importMessage = "", importError = "";
@@ -71,7 +85,7 @@
             await args.File.OpenReadStream(10 * 1024 * 1024).CopyToAsync(memory);
             var text = await JS.InvokeAsync<string>("isisDocumentImport.extract", memory.ToArray(), extension);
             if (disposed) return;
-            if (!string.IsNullOrWhiteSpace(Value) && !await JS.InvokeAsync<bool>("confirm", "Substituir o texto atual pelo conteúdo do arquivo?")) return;
+            if (!string.IsNullOrWhiteSpace(RichDocument.Text(Value)) && !await JS.InvokeAsync<bool>("confirm", "Substituir o texto atual pelo conteúdo do arquivo?")) return;
             if (disposed) return;
             await ValueChanged.InvokeAsync(await JS.InvokeAsync<string>("isisDocumentEditor.replace", editor, text));
             importMessage = "Texto importado. Confira a ordem dos parágrafos e ajuste a formatação antes de salvar.";

@@ -181,7 +181,7 @@ try {
     assert.equal(selectedPatient, 'Paciente Clínica Fictícia');
     const patientEditor = dialog().getByRole('textbox', { name: 'Texto do documento' });
     await patientEditor.getByRole('heading', { name: 'Documento de teste' }).waitFor();
-    await patientEditor.locator('strong').filter({ hasText: 'Paciente' }).waitFor();
+    assert.ok(await patientEditor.evaluate(element => window.isisRichText.parse(window.isisDocumentEditor.read(element)).blocks.some(block => block.runs.some(run => run.bold && run.text.includes('Paciente')))));
     await patientEditor.getByRole('listitem').filter({ hasText: 'Item de teste' }).waitFor();
     await button('Revisar conteúdo para assinatura').click();
     await page.locator('#patient-document-signature').scrollIntoViewIfNeeded();

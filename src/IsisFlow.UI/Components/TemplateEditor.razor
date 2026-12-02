@@ -1,14 +1,16 @@
 @if (!Anamnesis)
 {
-    <DocumentTextEditor Label="Texto com variáveis {paciente}, {cpf}, {profissional}, {data}" @bind-Value='Entry["body"]' AutomaticFields="true">
+    <DocumentTextEditor Label="Texto com variáveis {paciente}, {cpf}, {profissional}, {data}" @bind-Value='Entry["body"]' AutomaticFields="true" Footer="Actions">
         @Metadata
     </DocumentTextEditor>
 }
 else
 {
     <div class="anamnesis-workbench">
-        <div class="document-sidebar">@Metadata
+        <div class="document-sidebar"><div class="document-sidebar-content">@Metadata
             <div class="template-review-note"><strong>Monte sua ficha</strong><p>Adicione perguntas, escolha o tipo de resposta e marque as obrigatórias. Use a prévia para experimentar o preenchimento.</p></div>
+            </div>
+            @Actions
         </div>
         <div class="anamnesis-builder">
             <div class="section-heading"><h3>Perguntas do formulário <span class="count">@Questions.Count</span></h3><div class="actions"><button type="button" aria-pressed="@(preview.ToString().ToLowerInvariant())" @onclick="TogglePreview">@(preview ? "Voltar à edição" : "Prévia do formulário")</button><button type="button" @onclick="AddQuestion">+ Adicionar pergunta</button></div></div>
@@ -55,14 +57,14 @@ else
 @code {
     [Parameter, EditorRequired] public ClinicEntry Entry { get; set; } = default!;
     [Parameter] public bool Anamnesis { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
     private List<QuestionDraft> Questions { get; set; } = [];
     private string? selectedId, pendingRemoval;
     private bool preview;
     private Dictionary<string, string> previewAnswers = new(), previewDetails = new();
     private RenderFragment Metadata => @<div class="template-metadata">
         <label>Nome do modelo<input @bind='Entry["name"]' @bind:event="oninput" placeholder="Ex.: Termo de consentimento" /></label>
-        <label>Categoria<input list="template-categories" @bind='Entry["category"]' /></label>
-        <datalist id="template-categories"><option>Harmonização</option><option>Estética</option><option>Odontologia</option><option>Tricologia</option><option>Anamnese</option></datalist>
+        <label>Categoria<select @bind='Entry["category"]'><option value="">Escolha uma categoria</option>@foreach(var category in new[]{"Harmonização", "Estética", "Odontologia", "Tricologia", "Anamnese", "Termo", "Orientações", "Outros modelos", Entry["category"]}.Where(value => value != "").Distinct()){<option>@category</option>}</select></label>
         <label>Descrição<textarea rows="2" @bind='Entry["description"]' placeholder="Breve descrição do modelo"></textarea></label>
         <label>Quando usar<textarea rows="2" @bind='Entry["usage"]' placeholder="Ex.: Na avaliação inicial"></textarea></label>
         <label>Revisão profissional<select @bind='Entry["status"]'><option>Aguardando revisão</option><option>Aprovado</option></select></label>

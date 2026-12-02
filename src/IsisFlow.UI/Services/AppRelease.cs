@@ -9,9 +9,9 @@ public static class AppRelease
     public static DateOnly Date { get; } = DateOnly.ParseExact(Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(item => item.Key == "ReleaseDate").Value!, "yyyy-MM-dd");
     public static IReadOnlyList<string> Changes { get; } = Array.AsReadOnly(new[]
     {
-        "Biblioteca de documentos com abas, cartões e catálogo por categoria.",
-        "Editor amplo com campos laterais e listas numeradas.",
-        "Importação de texto de PDF e Word diretamente no aparelho.",
-        "Dez modelos de anamnese, novos tipos de resposta e prévia de preenchimento."
+        "Escolha modelos em cartões com ícones e descrições; crie em branco ou personalize uma cópia.",
+        "Editor reorganizado com campos automáticos à esquerda e Salvar sempre à mão.",
+        "Fonte, tamanho, cor, sublinhado, tachado e alinhamento preservados no documento e no PDF.",
+        "Modelos prontos já abrem com título e identificação formatados."
     });
 }

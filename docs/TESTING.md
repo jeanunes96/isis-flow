@@ -1,5 +1,11 @@
 # Evidências de testes — 29/11/2026
 
+## Incremento 0.5.0 — 01/12/2026
+
+78 testes .NET aprovados (14 Domain, 3 Application, 61 componentes/regras), incluindo variáveis divididas entre trechos de formatação, escape de texto e recusa de estilos inválidos. 19 verificações estruturais de backup, incluindo validação do novo corpo formatado.
+
+Regressão de Documentos em Chromium/WebKit cobre fonte, tamanho, cor, sublinhado, centralização e listas após salvar/reabrir; exportação de PDF lida pelo PDF.js, sem serialização exposta no texto; importação local; modelos prontos e anamnese assinada. Fluxo clínico integrado passou nos dois navegadores. Capturas verificadas em desktop/tablet/celular. A validação da pipeline e HTTPS será registrada após a publicação.
+
 ## Incremento 0.4.0 — 30/11/2026
 
 Publicação confirmada: [pipeline 46558607078](https://github.com/jeanunes96/isis-flow/actions/runs/46558607078), commit e48626bda5982b8126e620b28fce2df617df219c. A matriz completa da CI e o teste de PWA/offline da produção passaram. A suíte adicional `documents-smoke.mjs` passou nos dois navegadores diretamente em https://isis-flow.pages.dev/, usando contextos descartáveis e dados fictícios. Verificação HTTPS aprovou a integridade de 73 arquivos offline.

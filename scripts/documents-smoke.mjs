@@ -54,17 +54,39 @@ try {
   await editor().locator('ol li').waitFor();
   await editor().press('End'); await editor().press('Enter');
   await page.keyboard.insertText('Segundo item');
+  await editor().press('Control+a');
+  await button('Sublinhado').click();
+  await button('Centralizar').click();
+  await dialog().getByLabel('Fonte', { exact: true }).selectOption('Georgia');
+  await dialog().getByLabel('Tamanho do texto', { exact: true }).selectOption('4');
+  await dialog().getByLabel('Cor do texto', { exact: true }).fill('#9a4960');
   await dialog().getByRole('button', { name: 'Salvar', exact: true }).click();
   await dialog().waitFor({ state: 'hidden' });
   const card = page.locator('.template-card').filter({ hasText: 'Modelo fictício importado' });
   await card.getByRole('button', { name: 'Editar', exact: true }).click();
   assert.equal(await editor().locator('ol li').count(), 2);
   assert.match(await editor().innerText(), /Segundo item/);
+  const formatted = await editor().evaluate(element => window.isisRichText.parse(window.isisDocumentEditor.read(element)));
+  assert.ok(formatted.blocks.every(block => block.align === 'center'));
+  assert.ok(formatted.blocks.flatMap(block => block.runs).filter(run => run.text.trim()).every(run => run.underline && run.font === 'serif' && run.color === '#9a4960' && run.size >= 18));
+  const pdfDownload = page.waitForEvent('download');
+  await button('Imprimir / salvar PDF').click();
+  const downloaded = await pdfDownload;
+  assert.equal(downloaded.suggestedFilename(), 'isis-modelo.pdf');
+  const { readFile } = await import('node:fs/promises');
+  const bytes = Array.from(await readFile(await downloaded.path()));
+  const pdfText = await page.evaluate(async bytes => {
+    const lib = await import('/vendor/document-import/pdf.min.mjs');
+    const task = lib.getDocument({ data: new Uint8Array(bytes), disableFontFace: true });
+    try { const doc = await task.promise; const page = await doc.getPage(1); return (await page.getTextContent()).items.map(item => item.str).join(' '); }
+    finally { await task.destroy(); }
+  }, bytes);
+  assert.match(pdfText, /Primeiro item/); assert.match(pdfText, /Segundo item/); assert.ok(!pdfText.includes('isis-richtext'));
   await upload().setInputFiles({ name: 'invalido.pdf', mimeType: 'application/pdf', buffer: Buffer.from('arquivo inválido fictício') });
   await dialog().getByRole('alert').getByText(/Não foi possível extrair/).waitFor();
   assert.match(await editor().innerText(), /Segundo item/);
   await button('Cancelar').click();
-  passed.push('Catálogo por categoria, importação local Word/PDF, rejeição de arquivo inválido e lista numerada persistida');
+  passed.push('Catálogo por categoria, importação Word/PDF, rejeição de arquivo inválido; fonte, cor, tamanho, sublinhado, alinhamento e lista preservados ao reabrir e exportar PDF');
   await page.getByRole('tab', { name: /Templates de anamnese/ }).click();
   await button('Modelos prontos').click();
   assert.equal(await dialog().locator('.catalog-card').count(), 10);

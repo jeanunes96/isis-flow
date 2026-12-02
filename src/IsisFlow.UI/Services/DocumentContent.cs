@@ -78,7 +78,7 @@ public static class DocumentContent
         });
 
     public static string Resolve(string body, IReadOnlyDictionary<string, string> fields) =>
-        System.Text.RegularExpressions.Regex.Replace(body, @"\{([a-z]+)\}", match =>
+        RichDocument.IsRich(body) ? RichDocument.Resolve(body, fields) : System.Text.RegularExpressions.Regex.Replace(body, @"\{([a-z]+)\}", match =>
             fields.TryGetValue(match.Groups[1].Value, out var value) ? value : match.Value);
 
     public static string AnswerText(IEnumerable<AnamnesisQuestion> questions, IReadOnlyDictionary<string, string> answers, IReadOnlyDictionary<string, string> details) =>

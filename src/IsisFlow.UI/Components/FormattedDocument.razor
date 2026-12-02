@@ -1,3 +1,9 @@
+@if (RichDocument.Read(Text) is { } rich)
+{
+    <RichDocumentView Body="rich" />
+}
+else
+{
 @foreach (var line in Text.Replace("\r", "").Split('\n'))
 {
     if (line.StartsWith("# ", StringComparison.Ordinal))
@@ -12,6 +18,7 @@
     {
         <div style="white-space:pre-wrap">@RenderInline(line)@if (line == "") { <br /> }</div>
     }
+}
 }
 
 @code {

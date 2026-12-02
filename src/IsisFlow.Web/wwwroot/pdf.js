@@ -11,7 +11,54 @@
     pdf.setTextColor(40, 35, 38); pdf.setFontSize(14);
     for (const line of pdf.splitTextToSize(String(title), 172)) { advance(7); pdf.text(line, 18, y); y += 7; }
     y += 4; pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);
-    for (const paragraph of String(body).split('\n')) {
+    const rich = formatted ? window.isisRichText.parse(String(body)) : null;
+    if (rich) {
+      const style = run => {
+        pdf.setFont(run.font === 'serif' ? 'times' : run.font === 'mono' ? 'courier' : 'helvetica', run.bold && run.italic ? 'bolditalic' : run.bold ? 'bold' : run.italic ? 'italic' : 'normal');
+        pdf.setFontSize(run.size * .75); pdf.setTextColor(run.color);
+      };
+      let number = 0;
+      for (const block of rich.blocks) {
+        number = block.kind === 'number' ? number + 1 : 0;
+        const marker = block.kind === 'bullet' ? '• ' : number ? `${number}. ` : '';
+        const runs = marker ? [{ ...(block.runs[0] || { font: 'sans', size: 14, color: '#302b32' }), text: marker }, ...block.runs] : block.runs;
+        const lines = []; let line = [], width = 0;
+        const flush = () => { while(line.length && /^\s+$/.test(line.at(-1).text)) line.pop(); lines.push(line); line = []; width = 0; };
+        for (const run of runs) {
+          style(run);
+          for (const token of run.text.match(/\s+|\S+/g) || []) {
+            const parts = pdf.getTextWidth(token) > 172 ? pdf.splitTextToSize(token, 172) : [token];
+            for (const [index, part] of parts.entries()) {
+              const w = pdf.getTextWidth(part);
+              if(index || width + w > 172 && line.length) flush();
+              if(!line.length && /^\s+$/.test(part)) continue;
+              line.push({ run, text: part, width: w }); width += w;
+            }
+          }
+        }
+        flush();
+        for (const [index, items] of lines.entries()) {
+          const height = Math.max(4.5, ...items.map(item => item.run.size * .75 * .35278 * 1.35));
+          advance(height + 3);
+          const total = items.reduce((sum, item) => sum + item.width, 0);
+          let x = 18 + (block.align === 'center' ? (172 - total) / 2 : block.align === 'right' ? 172 - total : 0);
+          const spaces = items.filter(item => /^\s+$/.test(item.text)).length;
+          const extra = block.align === 'justify' && index < lines.length - 1 && spaces ? (172 - total) / spaces : 0;
+          for (const item of items) {
+            style(item.run); pdf.text(item.text, x, y);
+            if(item.run.underline || item.run.strike) {
+              pdf.setDrawColor(item.run.color); pdf.setLineWidth(.2);
+              if(item.run.underline) pdf.line(x, y + .7, x + item.width, y + .7);
+              if(item.run.strike) pdf.line(x, y - item.run.size * .08, x + item.width, y - item.run.size * .08);
+            }
+            x += item.width + (/^\s+$/.test(item.text) ? extra : 0);
+          }
+          y += height;
+        }
+        y += 1.5;
+      }
+      pdf.setFont('helvetica', 'normal'); pdf.setTextColor(40,35,38);
+    } else for (const paragraph of String(body).split('\n')) {
       const heading = formatted && paragraph.startsWith('# ');
       const bullet = formatted && paragraph.startsWith('- ');
       const text = heading ? paragraph.slice(2) : bullet ? '• ' + paragraph.slice(2) : paragraph;
@@ -59,6 +106,7 @@
     return pdf;
   }
   window.isisPdf = {
+    template(title, body) { make(title, body, '', '', '', '', true).save('isis-modelo.pdf'); },
     quote(title, body) {
       make('Orçamento · ' + title, body, '', '', '', '').save('isis-orcamento.pdf');
     },

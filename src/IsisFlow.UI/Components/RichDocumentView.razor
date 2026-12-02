@@ -1,0 +1,17 @@
+<div class="rich-document">
+@{ var number = 0; }
+@foreach (var block in Body.Blocks)
+{
+    if (block.Kind == "number") number++; else number = 0;
+    <div class="rich-paragraph @(block.Kind == "heading" ? "rich-heading" : "")" style="text-align:@block.Align">
+        @if(block.Kind == "bullet"){<span class="rich-list-mark">• </span>}
+        @if(block.Kind == "number"){<span class="rich-list-mark">@(number). </span>}
+        @foreach(var run in block.Runs){<span style="@Style(run)">@run.Text</span>}
+        @if(block.Runs.All(run => run.Text.Length == 0)){<br />}
+    </div>
+}
+</div>
+@code {
+    [Parameter, EditorRequired] public RichBody Body { get; set; } = default!;
+    private static string Style(RichRun run) => $"font-family:{(run.Font == "serif" ? "Georgia,serif" : run.Font == "mono" ? "'Courier New',monospace" : "Arial,Helvetica,sans-serif")};font-size:{run.Size.ToString(System.Globalization.CultureInfo.InvariantCulture)}px;font-weight:{(run.Bold ? "700" : "400")};font-style:{(run.Italic ? "italic" : "normal")};text-decoration:{(run.Underline ? "underline " : "")}{(run.Strike ? "line-through" : run.Underline ? "" : "none")};color:{run.Color}";
+}

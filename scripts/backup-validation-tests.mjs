@@ -102,4 +102,13 @@ check('Extended anamnesis types round trip and malformed choices are rejected', 
     template.fields.questions = 'schema:' + JSON.stringify(questions);
     assert.throws(() => validateClinicalRelations(tables), /perguntas inválidas/);
 });
+check('Rich documents accept safe runs and reject injected styles', () => {
+    const tables = valid();
+    const body = { blocks: [{ kind: 'paragraph', align: 'center', runs: [{ text: 'Texto fictício', bold: true, italic: false, underline: true, strike: false, font: 'serif', size: 18, color: '#9a4960' }] }] };
+    const template = entry('rich', { body: 'isis-richtext:1\n' + JSON.stringify(body) });
+    tables.ConsentTemplates.push(template); validateClinicalRelations(tables);
+    body.blocks[0].runs[0].color = 'url(https://invalid.example)';
+    template.fields.body = 'isis-richtext:1\n' + JSON.stringify(body);
+    assert.throws(() => validateClinicalRelations(tables), /texto formatado/);
+});
 console.log(`${checks} backup validation checks passed.`);

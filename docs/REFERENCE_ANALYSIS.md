@@ -1,5 +1,11 @@
 # Análise do ClínicaFlow
 
+## Refinamento visual de 01/12/2026
+
+O usuário forneceu duas capturas como alvo explícito: catálogo em cartões com ícones/descrições e editor com metadados e variáveis à esquerda, importação opcional e texto à direita. Esse fluxo direto foi priorizado, sem acrescentar uma etapa obrigatória de prévia antes da edição. A revisão da interface também identificou uma aba antiga local do ISIS Flow em 127.0.0.1:5181; a versão publicada deve ser conferida na origem oficial.
+
+Na 0.5.0, catálogo, ações e editor seguem essa organização com componentes próprios. A barra agora inclui fonte, tamanho, cor, sublinhado, tachado e alinhamento persistentes no PDF. Os limites de 0.4.0 descritos abaixo são históricos: diagramação sobre PDF, links, inserção de imagens em templates e assinatura remota continuam ausentes; a formatação básica de fonte/cor/alinhamento foi implementada nesta entrega.
+
 Inspeção autenticada em 29/11/2026 em https://app.clinicaflow.site/. O endereço do anexo contém uma grafia diferente. Foi utilizada a URL correta já acessada nesta conversa.
 
 ## Observações verificadas

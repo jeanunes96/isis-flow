@@ -19,17 +19,32 @@ public static partial class StandardTemplates
                 var draft = existing.GetValueOrDefault(topic)?.Copy() ?? Draft(topic);
                 draft["category"] = category;
                 if (draft["body"] == "") draft["body"] = CatalogBody(topic);
-                draft["description"] = topic.StartsWith("Cuidados", StringComparison.Ordinal) ? "Registro de cuidados individualizados, acompanhamento e retorno." : topic.StartsWith("Autorização", StringComparison.Ordinal) ? "Defina a finalidade, os canais e as condições autorizadas pela paciente." : "Documento editável para registrar esclarecimentos, expectativas e a decisão da paciente.";
+                draft["description"] = DescribeTopic(topic);
                 draft["usage"] = topic.StartsWith("Cuidados", StringComparison.Ordinal) ? "Após o atendimento, com orientações preenchidas pela profissional." : "Antes do atendimento, após avaliação e esclarecimento das dúvidas.";
+                draft["body"] = RichDocument.Template(draft["body"]);
                 yield return draft;
             }
         }
         foreach (var draft in existing.Values.Where(row => !groups.Any(group => group.Topics.Contains(row["name"]))))
         {
             draft["category"] = "Outros modelos";
+            draft["description"] = DescribeTopic(draft["name"]);
+            draft["body"] = RichDocument.Template(draft["body"]);
             yield return draft;
         }
     }
+
+    private static string DescribeTopic(string topic) => topic switch
+    {
+        "Autorização de uso de imagem" => "Autorização para fotografias e vídeos, com finalidade, canais de divulgação e condições de uso.",
+        "Autorização de uso de imagem · Tricologia" => "Registro da autorização para imagens de avaliação e evolução do tratamento capilar.",
+        "Termo de ciência e responsabilidade" => "Registre os esclarecimentos, as responsabilidades e o acompanhamento combinado com a paciente.",
+        "Informações de privacidade" => "Explique como os dados e registros do atendimento são utilizados e protegidos pela clínica.",
+        "Alinhamento de expectativas em tricologia" => "Organize os objetivos do cuidado capilar, as limitações discutidas e a reavaliação.",
+        "Termo de ciência · Minoxidil tópico ou oral" => "Registro dos esclarecimentos e do acompanhamento profissional relacionado ao uso de minoxidil.",
+        _ when topic.StartsWith("Cuidados", StringComparison.Ordinal) => "Orientações para a paciente: " + topic.ToLowerInvariant() + ", acompanhamento e data de retorno.",
+        _ => "Modelo de consentimento para " + topic.Replace("Consentimento · ", "").ToLowerInvariant() + ". Inclui identificação, esclarecimentos e decisão da paciente."
+    };
 
     private static string CatalogBody(string topic)
     {
