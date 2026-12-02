@@ -8,7 +8,7 @@ Aplicada a organização das imagens de referência fornecidas em 01/12: catálo
 
 Fonte, tamanho, cor, sublinhado, tachado e alinhamento agora são preservados em um formato estruturado validado, além de títulos, negrito, itálico e listas. PDF e prévia leem o mesmo conteúdo. Campos automáticos são resolvidos mesmo quando seu texto atravessa trechos de estilos diferentes, com escape de conteúdo. Templates do catálogo abrem formatados; documentos e modelos antigos continuam legíveis. Os textos clínicos continuam próprios e sujeitos à revisão profissional.
 
-78 testes .NET e 19 verificações de backup passaram. Chromium/WebKit validaram estilos salvos/reabertos/exportados e o fluxo clínico assinado. Publicação da 0.5.0 ainda depende da pipeline e confirmação HTTPS; a entrega 0.4.0 abaixo é histórica.
+78 testes .NET e 19 verificações de backup passaram. Chromium/WebKit validaram estilos salvos/reabertos/exportados e o fluxo clínico assinado. A 0.5.0 foi publicada em https://isis-flow.pages.dev/ pelo commit 1c23005462f1fe4af03117e3334845875564321d, pipeline 46785399963, concluída com sucesso na tentativa 2. A conferência HTTPS validou 75 arquivos offline e a suíte de documentos passou nos dois navegadores diretamente na produção. A primeira conferência imediatamente após o upload encontrou um arquivo ainda divergente; a verificação seguinte e a repetição do job de publicação passaram sem alteração do artefato. A entrega 0.4.0 abaixo é histórica.
 
 ## Entrega atual: documentos 0.4.0
 

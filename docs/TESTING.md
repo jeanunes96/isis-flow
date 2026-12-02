@@ -4,7 +4,9 @@
 
 78 testes .NET aprovados (14 Domain, 3 Application, 61 componentes/regras), incluindo variáveis divididas entre trechos de formatação, escape de texto e recusa de estilos inválidos. 19 verificações estruturais de backup, incluindo validação do novo corpo formatado.
 
-Regressão de Documentos em Chromium/WebKit cobre fonte, tamanho, cor, sublinhado, centralização e listas após salvar/reabrir; exportação de PDF lida pelo PDF.js, sem serialização exposta no texto; importação local; modelos prontos e anamnese assinada. Fluxo clínico integrado passou nos dois navegadores. Capturas verificadas em desktop/tablet/celular. A validação da pipeline e HTTPS será registrada após a publicação.
+Regressão de Documentos em Chromium/WebKit cobre fonte, tamanho, cor, sublinhado, centralização e listas após salvar/reabrir; exportação de PDF lida pelo PDF.js, sem serialização exposta no texto; importação local; modelos prontos e anamnese assinada. Fluxo clínico integrado passou nos dois navegadores. Capturas verificadas em desktop/tablet/celular. Verificação adicional local confirmou Salvar visível em 1024×768 e 1366×1024, página legível no tema escuro e cópia independente preservando o original.
+
+Publicação validada: [pipeline 46785399963](https://github.com/jeanunes96/isis-flow/actions/runs/46785399963), commit 1c23005462f1fe4af03117e3334845875564321d, sucesso na tentativa 2. Primeira conferência pós-upload detectou divergência temporária em backup-validation.js; a verificação posterior validou os 75 arquivos, e o job repetido passou com o mesmo artefato. Documentos foram testados diretamente em HTTPS nos dois navegadores; o teste de instalação/offline de produção da pipeline também passou.
 
 ## Incremento 0.4.0 — 30/11/2026
 
