@@ -1,11 +1,13 @@
 (() => {
   const drawings = new Map();
+  let printBrand = { appName: 'ISIS Flow', clinicName: 'ISIS VITALITÉ' };
   let bridge;
   window.isisUi = {
     connect(reference) {
       bridge = reference;
-      window.addEventListener('isis-vault-locked', () => { drawings.clear(); bridge.invokeMethodAsync('VaultLocked'); });
-      if (localStorage.getItem('isis-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+      window.addEventListener('isis-vault-locked', () => { drawings.clear(); window.isisUi.applyBrand(null); bridge.invokeMethodAsync('VaultLocked'); });
+      window.addEventListener('isis-account-status-changed', () => bridge.invokeMethodAsync('AccountStatusChanged'));
+      window.isisUi.applyBrand(null);
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).catch(() => {});
     },
     async offlineStatus() {
@@ -33,13 +35,18 @@
       });
     },
     toggleTheme() {
-      const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = theme; localStorage.setItem('isis-theme', theme);
+      window.isisBrand.toggle();
     },
-    applyBrand(accent) {
-      if (/^#[0-9a-fA-F]{6}$/.test(accent)) document.documentElement.style.setProperty('--rose', accent);
-      else document.documentElement.style.removeProperty('--rose');
+    applyBrand(options, restorePreference = true) {
+      if (!options && window.isisPublicBrand) {
+        const publicBrand = window.isisPublicBrand.get();
+        options = { ...publicBrand, logo: publicBrand.logoDataUrl, scope: `public-${publicBrand.clinicId}` };
+      }
+      window.isisBrand.apply(options, restorePreference);
+      printBrand = { appName: options?.appName || 'ISIS Flow', clinicName: options?.clinicName || 'ISIS VITALITÉ' };
+      window.isisPdf?.setBrand?.(options);
     },
+    prepareLogo(source) { return window.isisBrand.prepareLogo(source); },
     async compressPhoto(source) {
       const image = await loadImage(source);
       const scale = Math.min(1, 1800 / Math.max(image.width, image.height));
@@ -74,6 +81,7 @@
     printSignedDocument(title, body, patientSignature, professionalSignature, hash, signedAt) {
       document.getElementById('print-document')?.remove();
       const section = document.createElement('section'); section.id = 'print-document';
+      // Legacy signed records without a stored PDF retain their original issuer.
       const heading = document.createElement('h1'); heading.textContent = `ISIS VITALITÉ · ${title}`; section.append(heading);
       const content = document.createElement('div'); content.style.whiteSpace = 'pre-wrap'; content.textContent = body; section.append(content);
       for (const [label, source] of [['Paciente', patientSignature], ['Profissional', professionalSignature]]) {
@@ -87,7 +95,7 @@
     printDocument(title, body, signature, hash) {
       document.getElementById('print-document')?.remove();
       const section = document.createElement('section'); section.id = 'print-document';
-      const brand = document.createElement('h2'); brand.textContent = 'ISIS VITALITÉ · ISIS Flow'; section.append(brand);
+      const brand = document.createElement('h2'); brand.textContent = `${printBrand.clinicName} · ${printBrand.appName}`; section.append(brand);
       const heading = document.createElement('h1'); heading.textContent = title; section.append(heading);
       const content = document.createElement('div'); content.style.whiteSpace = 'pre-wrap'; content.textContent = body; section.append(content);
       if (signature) { const image = document.createElement('img'); image.src = signature; image.alt = 'Assinatura'; image.style.width = '300px'; section.append(image); }

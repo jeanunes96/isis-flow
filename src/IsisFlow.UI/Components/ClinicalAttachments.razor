@@ -5,7 +5,7 @@
 <section class="panel"><h3>Anexos do prontuário</h3>
 @if (!ReadOnly)
 {
-    <label>Adicionar PDF, JPEG ou PNG (até 12 MB por arquivo)<InputFile OnChange="Import" accept="application/pdf,image/jpeg,image/png" disabled="@(busy || invalid)" /></label>
+    <label>Adicionar PDF, JPEG ou PNG (até 12 MB por arquivo)<InputFile OnChange="Import" accept="application/pdf,image/jpeg,image/png" disabled="@(busy || invalid || unavailable)" /></label>
     <p class="muted">Os anexos serão protegidos junto com o prontuário ao salvar o registro.</p>
 }
 @foreach(var attachment in attachments)
@@ -14,7 +14,8 @@
     <button @onclick="() => Download(attachment)" disabled="@busy">Baixar anexo</button>
     @if(!ReadOnly){<button @onclick="() => Remove(attachment)" disabled="@busy">Remover anexo</button>}</div>
 }
-@if(attachments.Count == 0){<p>Nenhum anexo neste registro.</p>}
+@if(unavailable){<div class="photo-unavailable"><p>Este registro possui anexos disponíveis somente no aparelho de origem. Restaure os arquivos locais antes de adicionar ou remover anexos aqui.</p>@foreach(var name in unavailableNames){<p>@name</p>}</div>}
+else if(attachments.Count == 0){<p>Nenhum anexo neste registro.</p>}
 <p class="error" role="alert">@error</p>
 </section>
 @code {
@@ -22,19 +23,32 @@
     [Parameter] public bool ReadOnly { get; set; }
     private ClinicEntry? loaded;
     private List<ClinicalAttachment> attachments = [];
-    private bool busy, invalid;
+    private bool busy, invalid, unavailable;
+    private string[] unavailableNames = [];
     private string error = "";
     private IJSObjectReference? module;
     protected override void OnParametersSet()
     {
         if (ReferenceEquals(loaded, Entry)) return;
-        loaded = Entry; error = ""; invalid = false;
-        try { attachments = ClinicalAttachmentData.Read(Entry); }
+        loaded = Entry; error = ""; invalid = unavailable = false; unavailableNames = [];
+        try
+        {
+            attachments = ClinicalAttachmentData.Read(Entry);
+            if (Entry["attachments"] == "" && Entry["localFiles"] != "")
+            {
+                var references = JsonSerializer.Deserialize<JsonElement>(Entry["localFiles"]);
+                unavailable = references.TryGetProperty("attachments", out _);
+                if (unavailable && Entry["localAttachmentNames"] != "")
+                    unavailableNames = JsonSerializer.Deserialize<JsonElement>(Entry["localAttachmentNames"]).EnumerateArray()
+                        .Select(item => item.GetProperty("Name").GetString() ?? "Anexo local").ToArray();
+            }
+        }
         catch (DomainException exception) { error = exception.Message; attachments = []; invalid = true; }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException) { error = "Não foi possível conferir as referências dos anexos. Preserve os arquivos originais."; attachments = []; invalid = true; }
     }
     private async Task Import(InputFileChangeEventArgs args)
     {
-        if (ReadOnly || busy || invalid) return;
+        if (ReadOnly || busy || invalid || unavailable) return;
         busy = true; error = "";
         try
         {
@@ -64,7 +78,7 @@
     }
     private async Task Remove(ClinicalAttachment attachment)
     {
-        if (ReadOnly || busy || !await JS.InvokeAsync<bool>("confirm", "Remover este anexo do rascunho?")) return;
+        if (ReadOnly || busy || invalid || unavailable || !await JS.InvokeAsync<bool>("confirm", "Remover este anexo do rascunho?")) return;
         attachments.Remove(attachment); Entry["attachments"] = JsonSerializer.Serialize(attachments);
     }
     public async ValueTask DisposeAsync()

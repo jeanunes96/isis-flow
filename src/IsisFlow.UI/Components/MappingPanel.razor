@@ -27,7 +27,7 @@
 <canvas id="mapping-editor" width="600" height="700" aria-label="Mapa facial com toque e Apple Pencil"></canvas>
 <p>As unidades e posições são registradas pela profissional. Selecione uma marcação para corrigir suas unidades ou observações.</p>
 <h2>Mapas anteriores</h2>
-<div class="photo-grid">@foreach(var row in State.Rows("FacialMappings").Where(r => r["patient"] == patientId).OrderByDescending(r => r.CreatedAt)){<figure><img src="@row["image"]" alt="@row["view"]"/><figcaption>@row["view"] · @row["total"] unidades · @row.CreatedAt.ToString("dd/MM/yyyy")<p>@row["product"] · @row["lot"]</p><button @onclick="() => Load(row)">Abrir cópia para novo registro</button></figcaption></figure>}</div>
+<div class="photo-grid">@foreach(var row in State.Rows("FacialMappings").Where(r => r["patient"] == patientId).OrderByDescending(r => r.CreatedAt)){<figure>@if(row["image"] != ""){<img src="@row["image"]" alt="@row["view"]"/>}else{<div class="photo-unavailable">Imagem do mapa disponível somente no aparelho de origem. Restaure os arquivos locais para vê-la aqui.</div>}<figcaption>@row["view"] · @row["total"] unidades · @row.CreatedAt.ToString("dd/MM/yyyy")<p>@row["product"] · @row["lot"]</p>@if(MissingPhoto(row["photo"])){<p class="muted">A foto usada como fundo não está neste aparelho. Restaure-a antes de abrir uma cópia.</p>}<button disabled="@MissingPhoto(row["photo"])" @onclick="() => Load(row)">Abrir cópia para novo registro</button></figcaption></figure>}</div>
 </section>
 @if (patientId != "")
 {
@@ -43,6 +43,7 @@
     private bool prepared, saving;
     private string photoId = "";
     private string? PhotoSource => State.Rows("Photos").FirstOrDefault(row => row.Id == photoId && row["patient"] == patientId)?["image"];
+    private bool MissingPhoto(string id) => id != "" && string.IsNullOrEmpty(State.Rows("Photos").FirstOrDefault(row => row.Id == id && row["patient"] == patientId)?["image"]);
     private void ChangePatient() => appointmentId = photoId = "";
     private async Task CloseMap()
     {
@@ -55,6 +56,7 @@
     {
         error = "";
         if (patientId == "") { error = "Selecione o paciente antes de iniciar o mapa."; return; }
+        if (MissingPhoto(photoId)) { error = "A fotografia selecionada está somente no aparelho de origem. Restaure o arquivo local antes de usá-la no mapa."; return; }
         if (prepared && !await JS.InvokeAsync<bool>("confirm", "Iniciar um novo mapa e descartar as marcações ainda não salvas?")) return;
         await JS.InvokeVoidAsync("isisMapping.prepare", "mapping-editor", view, null, PhotoSource);
         prepared = true; await Configure();
@@ -65,6 +67,7 @@
     private Task DeleteSelection() => JS.InvokeVoidAsync("isisMapping.deleteSelection").AsTask();
     private async Task Load(ClinicEntry row)
     {
+        if (MissingPhoto(row["photo"])) { error = "Restaure a fotografia original antes de abrir uma cópia deste mapa."; return; }
         if (row["geometry"] == "") { error = "Este mapa antigo pode ser consultado pela imagem, mas não possui geometria editável."; return; }
         if (prepared && !await JS.InvokeAsync<bool>("confirm", "Abrir uma cópia e descartar marcações ainda não salvas?")) return;
         view = row["view"]; product = row["product"]; lot = row["lot"]; notes = row["notes"]; photoId = row["photo"];

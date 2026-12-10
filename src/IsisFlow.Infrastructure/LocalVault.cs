@@ -20,7 +20,7 @@ public sealed class LocalVault(IJSRuntime js) : IAsyncDisposable
         try
         {
             module ??= await js.InvokeAsync<IJSObjectReference>("import", cancellationToken,
-                "./_content/IsisFlow.Infrastructure/vault.js");
+                "./_content/IsisFlow.Infrastructure/account-bridge.js");
             return module;
         }
         finally { moduleGate.Release(); }

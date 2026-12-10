@@ -28,6 +28,9 @@ public sealed class ClinicState(IJSRuntime js)
     public ClinicEntry? Profile => Rows("Settings").FirstOrDefault(row => row["system"] != "guard" && row["professional"] != "");
     public string Professional => Profile?["professional"] ?? "Carla Isis";
     public string ClinicName => Profile?["name"] ?? "ISIS VITALITÉ";
+    public string AppName => Branding.AppName(Profile);
+    public string ProfessionalFirstName => Professional.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Profissional";
+    public string ProfessionalInitials => string.Concat(Professional.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[..1].ToUpperInvariant()));
     public IEnumerable<ClinicEntry> PossibleDuplicates(ClinicEntry candidate)
     {
         var phone = new string(candidate["phone"].Where(char.IsAsciiDigit).ToArray());
@@ -79,7 +82,7 @@ public sealed class ClinicState(IJSRuntime js)
         if (store == "ConsentTemplates" && entry["status"] == "Aprovado" && RichDocument.Text(entry["body"]).Contains("[preencher]", StringComparison.OrdinalIgnoreCase))
             throw new DomainException("Preencha todos os campos marcados no rascunho antes de aprovar o modelo.");
         if (store == "Quotes") QuoteCalculation.ValidateAndApply(entry);
-        if (store == "Settings") { Branding.ValidateAccent(entry["accent"]); ClinicPreferences.Validate(entry); }
+        if (store == "Settings") { Branding.Validate(entry); ClinicPreferences.Validate(entry); }
         var module = Modules.All.SingleOrDefault(item => item.Store == store);
         foreach (var field in module?.Fields ?? [])
         {

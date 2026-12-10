@@ -18,13 +18,15 @@ try {
   await page.getByLabel('Confirmar senha').fill('Tutorial-ficticio-apenas-2026!');
   await page.getByRole('button', { name: 'Criar cofre', exact: true }).click();
   await page.getByRole('button', { name: 'Tour do sistema', exact: true }).click();
-  for (let index = 0; index < 18; index++) await page.getByRole('button', { name: 'Próxima tela', exact: true }).click();
+  const total = Number(await page.getByRole('progressbar').getAttribute('max'));
+  assert.ok(total >= 20 && total < 40);
+  for (let index = 1; index < total; index++) await page.getByRole('button', { name: 'Próxima tela', exact: true }).click();
   await page.getByRole('button', { name: 'Concluir tour', exact: true }).click();
   assert.equal(await page.locator('.help-panel').count(), 0);
   await page.getByRole('button', { name: 'Tour do sistema', exact: true }).click();
   await page.getByRole('heading', { name: 'Tutorial: Visão geral', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Sair do tour', exact: true }).click();
-  passed.push('Tour completo de 19 telas conclui e pode ser reiniciado');
+  passed.push(`Tour completo de ${total} telas conclui e pode ser reiniciado`);
   const screens = ['Visão geral', 'Pacientes', 'Agenda', 'Prontuários', 'Procedimentos', 'Anamneses', 'Documentos', 'Orçamentos', 'Financeiro', 'Estoque', 'Fornecedores', 'Acompanhamento', 'Planos de tratamento', 'Fotografias', 'Mapa facial', 'Relatórios', 'Backup e segurança', 'Configurações'];
   for (const name of screens) {
     await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();

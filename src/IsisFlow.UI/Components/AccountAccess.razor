@@ -1,0 +1,95 @@
+@inject IJSRuntime JS
+<section class="panel account-access">
+    <h2>Entrar com minha conta</h2>
+    <p>Acesse os registros da sua clínica em outros aparelhos. Fotografias permanecem no aparelho de origem.</p>
+    @if (recoveryCode != "")
+    {
+        <p>Guarde este código fora deste aparelho. Ele é necessário para recuperar seus dados caso esqueça a senha.</p>
+        <output class="recovery-code">@recoveryCode</output>
+        <label>Digite o código que guardou<input autocomplete="off" @bind="codeConfirmation" /></label>
+        <button class="primary" disabled="@busy" @onclick="Confirm">Guardei meu código</button>
+    }
+    else
+    {
+        <form @onsubmit="Submit" @onsubmit:preventDefault>
+            <label>E-mail da conta<input type="email" autocomplete="username" required @bind="email" /></label>
+            <label>Senha da conta<input type="password" autocomplete="current-password" required @bind="password" /></label>
+        @if (recovering)
+        {
+            <p>Primeiro solicite ao administrador a redefinição do acesso da mesma conta. Informe acima o e-mail e a senha de acesso redefinida; abaixo, seu código e uma nova senha.</p>
+            <label>Código de recuperação<input autocomplete="off" required @bind="recoveryInput" /></label>
+            <label>Nova senha para recuperar<input type="password" autocomplete="new-password" required minlength="12" @bind="newPassword" /></label>
+            <label>Confirmar nova senha para recuperar<input type="password" autocomplete="new-password" required minlength="12" @bind="newConfirmation" /></label>
+        }
+            <button class="primary" disabled="@busy">@(busy ? "Aguarde…" : recovering ? "Recuperar acesso aos dados" : "Entrar na conta")</button>
+            @if (!recovering) { <button type="button" disabled="@busy" @onclick="Offline">Abrir cópia offline</button> }
+        </form>
+        <button type="button" disabled="@busy" @onclick="() => recovering = !recovering">@(recovering ? "Voltar ao login" : "Recuperar meus dados")</button>
+        <p class="muted">A conta é criada pelo administrador. Não há cadastro público nem envio de código por e-mail.</p>
+        <p class="muted">A cópia offline só funciona após entrar com internet neste aparelho. Alterações offline precisam ser sincronizadas antes de aparecer em outro dispositivo.</p>
+    }
+    @if (error != "") { <p class="error" role="alert">@error</p> }
+</section>
+@code {
+    [Parameter] public EventCallback Opened { get; set; }
+    private string email = "", password = "", recoveryCode = "", codeConfirmation = "", error = "";
+    private bool busy, recovering;
+    private string recoveryInput = "", newPassword = "", newConfirmation = "";
+    private Task Submit() => recovering ? Recover() : Login();
+    private async Task Offline()
+    {
+        if (busy) return;
+        busy = true; error = "";
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/IsisFlow.Infrastructure/account-bridge.js");
+            await module.InvokeVoidAsync("signInOffline", email, password);
+            await Opened.InvokeAsync();
+        }
+        catch (JSException) { error = "Não foi possível abrir a cópia offline. Confira a senha e se esta conta já foi usada neste aparelho."; }
+        finally { password = ""; busy = false; }
+    }
+    private async Task Recover()
+    {
+        if (busy) return;
+        if (newPassword.Length < 12 || newPassword != newConfirmation) { error = "Use pelo menos 12 caracteres e confirme a nova senha."; return; }
+        busy = true; error = "";
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/IsisFlow.Infrastructure/account-bridge.js");
+            await module.InvokeVoidAsync("recover", email, password, recoveryInput, newPassword);
+            await Opened.InvokeAsync();
+        }
+        catch (JSException) { error = "Não foi possível recuperar. Confira o acesso redefinido pelo administrador, seu código e a conexão. Seus registros foram preservados."; }
+        finally { password = recoveryInput = newPassword = newConfirmation = ""; busy = false; }
+    }
+    private async Task Login()
+    {
+        if (busy) return;
+        busy = true; error = "";
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/IsisFlow.Infrastructure/account-bridge.js");
+            var result = await module.InvokeAsync<System.Text.Json.JsonElement>("signIn", email, password);
+            password = "";
+            if (result.GetProperty("needsRecoveryConfirmation").GetBoolean()) recoveryCode = result.GetProperty("recoveryCode").GetString() ?? "";
+            else await Opened.InvokeAsync();
+        }
+        catch (JSException) { error = "Não foi possível entrar. Confira a conexão e os dados de acesso. A conta e a configuração do servidor precisam estar prontas."; }
+        finally { password = ""; busy = false; }
+    }
+    private async Task Confirm()
+    {
+        if (busy) return;
+        busy = true; error = "";
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/IsisFlow.Infrastructure/account-bridge.js");
+            await module.InvokeVoidAsync("confirmRecovery", codeConfirmation);
+            recoveryCode = codeConfirmation = "";
+            await Opened.InvokeAsync();
+        }
+        catch (JSException) { error = "Confira o código e a conexão. Nenhum dado do cofre antigo foi alterado."; }
+        finally { busy = false; }
+    }
+}

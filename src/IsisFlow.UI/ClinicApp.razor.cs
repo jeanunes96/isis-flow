@@ -12,6 +12,56 @@ namespace IsisFlow.UI;
 public partial class ClinicApp
 {
     private bool loading = true, exists, unlocked, busy, collapsed, rectifying;
+    private bool brandingBusy;
+    private IsisFlow.Domain.ClinicBrand publicBrand = IsisFlow.Domain.ClinicBrand.CreateIsisDefault(Guid.Parse("8e668fc1-0679-4a3a-b516-73faf61e9d16"));
+    private bool accountMode;
+    private string accountSyncStatus = "Conferindo a sincronização…";
+    private bool accountSyncNeedsRefresh, accountSyncReading;
+    private IJSObjectReference? accountBridge;
+    private int accessGeneration;
+    private async Task AccountOpened()
+    {
+        await State.LoadAsync();
+        accountMode = unlocked = true;
+        await ApplyBrand();
+        await State.Vault.SetIdleTimeoutAsync(ClinicPreferences.IdleMinutes(State.Profile));
+        await ReadBackupMetadata();
+        await ReadAccountSyncStatus();
+    }
+    private async Task AccountChanged() { await State.LoadAsync(); await ApplyBrand(); await ReadAccountSyncStatus(); }
+    [JSInvokable]
+    public async Task AccountStatusChanged()
+    {
+        if (!accountMode) return;
+        await ReadAccountSyncStatus();
+        await InvokeAsync(StateHasChanged);
+    }
+    private async Task ReadAccountSyncStatus()
+    {
+        if (!accountMode) return;
+        if (accountSyncReading) { accountSyncNeedsRefresh = true; return; }
+        var generation = accessGeneration;
+        accountSyncReading = true;
+        try
+        {
+            accountBridge ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/IsisFlow.Infrastructure/account-bridge.js");
+            var current = await accountBridge.InvokeAsync<JsonElement>("accountStatus");
+            if (!accountMode || generation != accessGeneration) return;
+            if (!current.TryGetProperty("active", out var activeAccount) || !activeAccount.GetBoolean()) { accountSyncStatus = "A sessão da conta foi encerrada. Entre novamente para conferir a sincronização."; return; }
+            var pending = current.GetProperty("pending").GetInt32();
+            var offline = current.TryGetProperty("offline", out var mode) && mode.GetBoolean();
+            var failed = current.TryGetProperty("syncFailed", out var failure) && failure.GetBoolean();
+            accountSyncStatus = offline ? $"Cópia offline neste aparelho. {pending} operações aguardam envio; entre com internet para sincronizar."
+                : failed ? $"Salvo neste aparelho. {pending} operações pendentes. A sincronização não foi confirmada; confira a conexão ou um possível conflito."
+                : pending > 0 ? $"Salvo neste aparelho. {pending} operações aguardam sincronização antes de aparecer em outro dispositivo."
+                : "Registros sincronizados com sua conta. Fotografias permanecem neste aparelho.";
+        }
+        catch (JSException)
+        {
+            if (accountMode && generation == accessGeneration) accountSyncStatus = "Não foi possível conferir a sincronização. Preserve este aparelho e consulte Conta e sincronização.";
+        }
+        finally { accountSyncReading = false; }
+    }
     private string password = "", confirmation = "", error = "", message = "", search = "", filter = "", special = "";
     private string offlineStatus = "Preparação offline em andamento", lastBackup = "Ainda não registrado";
     private ModuleSpec? active;
@@ -61,7 +111,18 @@ public partial class ClinicApp
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (!firstRender)
+        {
+            if (accountMode && accountSyncNeedsRefresh && !accountSyncReading)
+            {
+                accountSyncNeedsRefresh = false;
+                await ReadAccountSyncStatus();
+                StateHasChanged();
+            }
+            return;
+        }
+        try { publicBrand = await JS.InvokeAsync<IsisFlow.Domain.ClinicBrand>("isisPublicBrand.get"); publicBrand.Validate(); }
+        catch (Exception exception) when (exception is JSException or DomainException) { publicBrand = IsisFlow.Domain.ClinicBrand.CreateIsisDefault(Guid.Parse("8e668fc1-0679-4a3a-b516-73faf61e9d16")); }
         reference = DotNetObjectReference.Create(this);
         await JS.InvokeVoidAsync("isisUi.connect", reference);
         offlineStatus = await JS.InvokeAsync<string>("isisUi.offlineStatus");
@@ -74,7 +135,7 @@ public partial class ClinicApp
         try { await action(); }
         catch (Exception exception) when (exception is JSException or DomainException or InvalidOperationException or IOException)
         { error = exception is DomainException ? exception.Message : "Não foi possível concluir. Verifique os campos, a senha e o espaço disponível e tente novamente."; }
-        finally { busy = false; }
+        finally { busy = false; await ReadAccountSyncStatus(); }
     }
     private Task PrepareOffline() => Run(async () =>
     {
@@ -91,7 +152,7 @@ public partial class ClinicApp
         else await State.Vault.UnlockAsync(password);
         password = confirmation = "";
         await State.LoadAsync(); exists = unlocked = true;
-        await JS.InvokeVoidAsync("isisUi.applyBrand", State.Profile?["accent"] ?? "");
+        await ApplyBrand();
         await State.Vault.SetIdleTimeoutAsync(ClinicPreferences.IdleMinutes(State.Profile));
         await ReadBackupMetadata();
         offlineStatus = await JS.InvokeAsync<string>("isisUi.offlineStatus");
@@ -103,16 +164,28 @@ public partial class ClinicApp
         lastBackup = lastBackupAt.HasValue ? ClinicClock.InSaoPaulo(lastBackupAt.Value).ToString("dd/MM/yyyy HH:mm") : "Ainda não registrado";
         backupOverdue = !lastBackupAt.HasValue || DateTimeOffset.UtcNow - lastBackupAt.Value >= TimeSpan.FromDays(ClinicPreferences.BackupDays(State.Profile));
     }
+    private Task ApplyBrand(bool restorePreference = true) => JS.InvokeVoidAsync("isisUi.applyBrand", new
+    {
+        appName = State.AppName,
+        clinicName = State.ClinicName,
+        preset = Branding.Preset(State.Profile),
+        accent = Branding.Accent(State.Profile),
+        mode = Branding.Mode(State.Profile),
+        logo = State.Profile?["logo"] ?? "",
+        scope = State.Profile?.Id ?? "legacy"
+    }, restorePreference).AsTask();
     private async Task Lock() { await State.Vault.LockAsync(); await VaultLocked(); }
     [JSInvokable]
     public Task VaultLocked()
     {
+        accountMode = false; accessGeneration++;
+        accountSyncStatus = "Conferindo a sincronização…"; accountSyncNeedsRefresh = false;
         State.Clear(); unlocked = false; editing = patientHistory = stockBatch = documentTemplate = paymentEntry = quickPatient = contactPatient = null;
         backupJson = backupPassword = backupPreview = restoreConfirmation = search = filter = password = confirmation = "";
         backupExported = false;
         return InvokeAsync(StateHasChanged);
     }
-    private void Navigate(ModuleSpec? module) { active = module; special = error = message = search = ""; ClearFilters(); sortOrder = "recent"; }
+    private void Navigate(ModuleSpec? module) { active = module; special = error = message = search = ""; ClearFilters(); sortOrder = "recent"; accountSyncNeedsRefresh = accountMode; }
     private async Task OpenSpecial(string page)
     {
         Navigate(null); special = page;
@@ -170,6 +243,7 @@ public partial class ClinicApp
     }
     private Task SaveEntry() => Run(async () =>
     {
+        if (brandingBusy) throw new DomainException("Aguarde a preparação do logotipo antes de salvar.");
         var row = editing!; var store = active!.Store;
         if (store == "Appointments" && row["status"] != "Bloqueado" && (row["patient"] == "" || row["procedure"] == "")) throw new DomainException("Selecione paciente e procedimento.");
         if (store == "FinancialTransactions" && (row.Number("paid") < 0 || row.Number("paid") > row.Number("amount") || row.Number("fee") > row.Number("paid"))) throw new DomainException("Pagamento deve estar entre zero e o valor total. Taxas não podem superar o valor pago.");
@@ -235,7 +309,7 @@ public partial class ClinicApp
         else await State.SaveAsync(store, row);
         if (store == "Settings")
         {
-            await JS.InvokeVoidAsync("isisUi.applyBrand", row["accent"]);
+            await ApplyBrand(false);
             await State.Vault.SetIdleTimeoutAsync(ClinicPreferences.IdleMinutes(row));
             await ReadBackupMetadata();
         }
@@ -372,7 +446,11 @@ public partial class ClinicApp
         }.Where(section => !string.IsNullOrWhiteSpace(section)));
         await JS.InvokeVoidAsync("isisPdf.quote", entry["name"], summary);
     });
-    public async ValueTask DisposeAsync() { reference?.Dispose(); await State.Vault.DisposeAsync(); }
+    public async ValueTask DisposeAsync()
+    {
+        reference?.Dispose(); await State.Vault.DisposeAsync();
+        if (accountBridge is not null) { try { await accountBridge.DisposeAsync(); } catch (JSDisconnectedException) { } }
+    }
 }
 
 

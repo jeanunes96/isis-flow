@@ -1,17 +1,122 @@
 @inject IJSRuntime JS
-<section class="panel"><h3>Identidade visual</h3><label>Cor principal<input type="color" value="@(Entry["accent"]=="" ? "#9a4960" : Entry["accent"])" @onchange='e=>Entry["accent"]=e.Value?.ToString() ?? "#9a4960"' /></label><label>Logotipo (PNG ou JPEG, até 2 MB)<InputFile OnChange="ReadLogo" accept="image/png,image/jpeg" /></label>@if(Entry["logo"]!=""){<img class="clinic-logo" src='@Entry["logo"]' alt="Logotipo da clínica"/><button @onclick='()=>Entry["logo"]=""'>Remover logotipo</button>}<p class="error">@error</p></section>
+<section class="branding-editor panel" data-testid="branding-editor" aria-labelledby="brand-heading">
+    <div class="brand-heading"><div><span class="eyebrow">IDENTIDADE DA CLÍNICA</span><h3 id="brand-heading">Marca e aparência</h3><p>Personalize o seu espaço. A prévia muda aqui; as escolhas só serão aplicadas ao salvar a configuração.</p></div><span class="brand-draft">Prévia do rascunho</span></div>
+    <div class="brand-layout">
+        <div class="brand-controls">
+            <label for="brand-app-name">Nome do aplicativo<input id="brand-app-name" maxlength="60" placeholder="ISIS Flow" @bind='Entry["appName"]' @bind:event="oninput" /><small>O nome exibido dentro do sistema. O nome da clínica continua no cadastro acima.</small></label>
+            <fieldset class="brand-presets"><legend>Escolha um tema para começar</legend><div class="brand-preset-grid">
+                @foreach (var preset in Branding.Presets)
+                {
+                    <button type="button" class="brand-preset @(Branding.Preset(Entry) == preset.Id ? "selected" : "")" data-brand-preset="@preset.Id" aria-pressed="@(Branding.Preset(Entry) == preset.Id)" @onclick="() => ChoosePreset(preset)"><span class="brand-swatch" style="background:@preset.Color" aria-hidden="true"></span><span><strong>@preset.Name</strong><small>@preset.Description</small></span></button>
+                }
+            </div></fieldset>
+            <div class="brand-color-mode">
+                <label for="brand-accent">Cor dos botões<input id="brand-accent" type="color" value="@Branding.Accent(Entry)" @onchange="ChangeAccent" /><small>Texto branco com contraste legível.</small></label>
+                <label for="brand-mode">Aparência<select id="brand-mode" value="@Branding.Mode(Entry)" @onchange="ChangeMode"><option value="system">Automática (acompanhar aparelho)</option><option value="light">Clara</option><option value="dark">Escura</option></select><small>Automática respeita a preferência do aparelho.</small></label>
+            </div>
+            <div class="brand-logo-field"><label for="brand-logo">Logo da clínica<InputFile id="brand-logo" OnChange='args => ReadLogo(args, "logo")' accept="image/png,image/jpeg" disabled="@readingLogo" /></label><small>PNG com transparência ou JPEG, até 2 MB. A imagem será ajustada sem distorcer.</small>
+                @if (Entry["logo"] != "") { <div class="brand-logo-actions"><span>Logo principal selecionada</span><button type="button" @onclick='() => Entry["logo"] = ""'>Remover logo principal</button></div> }
+            </div>
+            <details class="brand-dark-logo"><summary>Logo para fundo escuro (opcional)</summary><p>Use uma versão clara do logotipo. Se não adicionar, usaremos a logo principal.</p><label for="brand-logo-dark">Logo para aparência escura<InputFile id="brand-logo-dark" OnChange='args => ReadLogo(args, "logoDark")' accept="image/png,image/jpeg" disabled="@readingLogo" /></label>
+                @if (Entry["logoDark"] != "") { <button type="button" @onclick='() => Entry["logoDark"] = ""'>Remover logo escura</button> }
+            </details>
+            @if (readingLogo) { <p role="status">Preparando logotipo…</p> }
+            @if (error != "") { <p class="error" role="alert">@error</p> }
+            <div class="brand-reset"><button type="button" @onclick="() => confirmReset = true">Restaurar cores e tema</button>
+                @if (confirmReset) { <div class="brand-confirm" role="group" aria-label="Confirmar restauração de aparência"><p>Voltar ao tema Rosé e à aparência automática? O nome e os logotipos serão mantidos.</p><div><button type="button" @onclick="() => confirmReset = false">Manter minhas escolhas</button><button type="button" @onclick="ResetAppearance">Confirmar restauração</button></div></div> }
+            </div>
+        </div>
+        <div class="brand-preview-column">
+            <div class="brand-preview-heading"><strong>Veja como fica</strong><div class="brand-preview-switch" role="group" aria-label="Aparência da prévia"><button type="button" aria-pressed="@(!previewDark)" @onclick="() => previewDark = false">Clara</button><button type="button" aria-pressed="@previewDark" @onclick="() => previewDark = true">Escura</button></div></div>
+            <div class="brand-preview @(previewDark ? "preview-dark" : "")" data-testid="brand-preview" data-preview-preset="@Branding.Preset(Entry)" style="--preview-accent:@Branding.Accent(Entry)">
+                <div class="preview-top"><span class="preview-mark" aria-hidden="true">✦</span><strong>@Branding.AppName(Entry)</strong><span class="preview-avatar" aria-hidden="true">●</span></div>
+                <div class="preview-content">
+                    @if (PreviewLogo is { Length: > 0 } logo) { <div class="preview-logo-space"><img src="@logo" alt="Prévia do logotipo da clínica" /></div> }
+                    <span class="preview-caption">SEU ESPAÇO DE CUIDADO</span><h4>@(Entry["name"] == "" ? "Sua clínica" : Entry["name"])</h4><p>Uma rotina organizada, com a sua identidade.</p>
+                    <div class="preview-card"><span>Agenda</span><strong>Seu próximo atendimento</strong><div class="preview-lines" aria-hidden="true"><i></i><i></i></div></div>
+                    <span class="preview-button">Agendar atendimento</span>
+                </div>
+            </div>
+            <p class="brand-preview-note">Exemplo visual, sem dados de pacientes. Trocar a prévia entre clara e escura não altera a preferência escolhida.</p>
+            <p class="brand-preview-note">O ícone já instalado na tela inicial do iPad pode manter a aparência anterior. Esta configuração não reinstala o aplicativo.</p>
+            <details><summary>Identidade pública da instalação</summary><p class="brand-preview-note">Exporte somente nome, tema e logos para o administrador publicar na entrada e no ícone do aplicativo. Exportar não publica nem salva este rascunho.</p><button type="button" disabled="@readingLogo" @onclick="ExportPublicBrand">Exportar identidade pública</button></details>
+        </div>
+    </div>
+</section>
 @code {
-    [Parameter,EditorRequired] public ClinicEntry Entry {get;set;}=default!;
-    private string error="";
-    private async Task ReadLogo(InputFileChangeEventArgs args)
+    [Parameter, EditorRequired] public ClinicEntry Entry { get; set; } = default!;
+    [Parameter] public EventCallback<bool> BusyChanged { get; set; }
+    private ClinicEntry? observedEntry;
+    private string error = "";
+    private bool confirmReset;
+    private bool previewDark;
+    private bool readingLogo;
+    private string PreviewLogo => previewDark && Entry["logoDark"] != "" ? Entry["logoDark"] : Entry["logo"];
+    protected override void OnParametersSet()
     {
-        error="";
+        if (ReferenceEquals(observedEntry, Entry)) return;
+        observedEntry = Entry;
+        previewDark = Branding.Mode(Entry) == "dark";
+        confirmReset = false;
+        error = "";
+    }
+    private void ChoosePreset(Branding.BrandPreset preset)
+    {
+        Entry["brandPreset"] = preset.Id;
+        Entry["accent"] = preset.Color;
+        error = "";
+    }
+    private void ChangeAccent(ChangeEventArgs args)
+    {
+        var color = args.Value?.ToString() ?? "";
+        try { Branding.ValidateAccent(color); Entry["accent"] = color; error = ""; }
+        catch (IsisFlow.Domain.DomainException exception) { error = exception.Message; }
+    }
+    private void ChangeMode(ChangeEventArgs args)
+    {
+        var mode = args.Value?.ToString() ?? "system";
+        if (mode is not "system" and not "light" and not "dark") return;
+        Entry["brandMode"] = mode;
+        if (mode != "system") previewDark = mode == "dark";
+    }
+    private void ResetAppearance()
+    {
+        Entry["brandPreset"] = "rose"; Entry["accent"] = "#9a4960"; Entry["brandMode"] = "system";
+        previewDark = false; confirmReset = false; error = "";
+    }
+    private async Task ReadLogo(InputFileChangeEventArgs args, string field)
+    {
+        if (readingLogo) return;
+        error = "";
+        var target = Entry;
         try
         {
-            if(args.File.ContentType is not "image/png" and not "image/jpeg"){error="Selecione PNG ou JPEG.";return;}
-            using var stream=args.File.OpenReadStream(2*1024*1024);using var memory=new MemoryStream();await stream.CopyToAsync(memory);
-            Entry["logo"]=await JS.InvokeAsync<string>("isisUi.compressPhoto",$"data:{args.File.ContentType};base64,{Convert.ToBase64String(memory.ToArray())}");
+            readingLogo = true;
+            await BusyChanged.InvokeAsync(true);
+            if (args.File.ContentType is not "image/png" and not "image/jpeg") { error = "Selecione um arquivo PNG ou JPEG."; return; }
+            using var stream = args.File.OpenReadStream(2 * 1024 * 1024);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            var source = $"data:{args.File.ContentType};base64,{Convert.ToBase64String(memory.ToArray())}";
+            Branding.ValidateLogo(source);
+            var prepared = await JS.InvokeAsync<string>("isisUi.prepareLogo", source);
+            Branding.ValidateLogo(prepared);
+            if (ReferenceEquals(Entry, target)) target[field] = prepared;
         }
-        catch(Exception exception) when(exception is IOException or JSException){error="Não foi possível ler o logotipo. Confira o formato e o tamanho.";}
+        catch (IsisFlow.Domain.DomainException exception) { error = exception.Message; }
+        catch (Exception exception) when (exception is IOException or JSException or InvalidOperationException) { error = "Não foi possível ler o logotipo. Confira o formato e o tamanho."; }
+        finally { readingLogo = false; await BusyChanged.InvokeAsync(false); }
+    }
+    private async Task ExportPublicBrand()
+    {
+        try
+        {
+            Branding.Validate(Entry);
+            var current = await JS.InvokeAsync<IsisFlow.Domain.ClinicBrand>("isisPublicBrand.get");
+            var logo = Entry["logo"] == "" ? null : await JS.InvokeAsync<string>("isisUi.prepareLogo",Entry["logo"]);
+            var darkLogo = Entry["logoDark"] == "" ? null : await JS.InvokeAsync<string>("isisUi.prepareLogo",Entry["logoDark"]);
+            await JS.InvokeAsync<bool>("isisPublicBrand.exportConfiguration", new {schemaVersion=1,clinicId=current.ClinicId,appName=Branding.AppName(Entry),clinicName=Entry["name"],preset=Branding.Preset(Entry),accent=Branding.Accent(Entry),mode=Branding.Mode(Entry),logoDataUrl=logo,logoDarkDataUrl=darkLogo});
+        }
+        catch(Exception exception) when(exception is JSException or IsisFlow.Domain.DomainException){error="Confira o nome da clínica e as imagens antes de exportar a identidade pública.";}
     }
 }

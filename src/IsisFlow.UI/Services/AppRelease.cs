@@ -9,9 +9,11 @@ public static class AppRelease
     public static DateOnly Date { get; } = DateOnly.ParseExact(Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(item => item.Key == "ReleaseDate").Value!, "yyyy-MM-dd");
     public static IReadOnlyList<string> Changes { get; } = Array.AsReadOnly(new[]
     {
-        "Visual mais leve, atalhos na página inicial e cadastros organizados em seções.",
-        "Busca de pacientes sem depender de acentos ou pontuação de telefone e CPF.",
-        "Listas com filtro de situação, ordenação e indicação de resultados encontrados.",
-        "Agenda com filtros de procedimento e situação, visão diária ampla e lista de 30 dias."
+        "Nome, cores e logotipos personalizados para a sua clínica.",
+        "Histórico de evolução por atendimento com fotografias de antes e depois.",
+        "Exclusão confirmada de fotos, preservando as vinculadas a registros clínicos.",
+        "Acompanhamento de pacientes e orçamentos com próximos contatos e mensagens para revisar.",
+        "Acesso por conta e migração preservando o cofre original, disponíveis após configurar a clínica.",
+        "Melhorias para uso no celular, tablet e notebook."
     });
 }

@@ -1,6 +1,28 @@
 # Estado da implementação
 
-Atualizado em 01/12/2026. Desenvolvimento em andamento. Nenhum módulo está declarado pronto para uso clínico.
+Atualizado em 10/12/2026. Desenvolvimento em andamento. Nenhum módulo está declarado pronto para uso clínico.
+
+## Integração local — 10/12/2026
+
+Plano ampliado em ACTION_PLAN_2026_12.md. Implementados localmente exclusão protegida de fotos e evolução por atendimento, ajustes responsivos, acompanhamento de retornos/orçamentos inspirado nos chats VoltaCliente e FechaOrçamento do usuário, marca pública e identidade instalável, login/recuperação/importação e cópia offline por conta. Acompanhamento prepara mensagens e registra ações explícitas, sem envio automático. Não atribui receita automaticamente aos contatos nem declara recorrência por procedimento concluída.
+
+141 testes .NET e formatação passaram. E2E de conta nos dois motores validou login, recuperação, importação preservando o cofre, acesso offline e nova entrada; repositório validou backup v2 e recusa de corrupção/adulteração. SQL 001/002 passou em PGlite. Acompanhamento, marca pública e as 18 áreas em quatro larguras passaram em Chromium/WebKit. Gates locais de segurança, microbenchmarks e performance aprovados; escopo e valores em QUALITY_GATES.md. Os testes usam dados fictícios e não equivalem a homologação de contas reais.
+
+**Ainda não publicado:** produção permanece 0.6.0. SQL preparado NÃO aplicado no Supabase; consulta remota confirmou ausência de `clinic_vaults` e `clinics`. E-mail da clínica pendente para provisionamento. GitHub rulesets no repositório privado retornaram HTTP 403 por limitação do plano; gates de Actions não equivalem a proteção contra push direto nem revisão humana obrigatória. Não houve mudança de plano nem exposição pública do repositório. Validação física no iPad e migração dos dados reais permanecem pendentes. Os registros de 09/12 abaixo documentam o estágio anterior, superado parcialmente por esta integração local.
+
+## White label — primeira implementação local em 09/12/2026
+
+Execução iniciada conforme WHITE_LABEL_TASKS.md, com três subagentes e propriedade de arquivos coordenada. Contratos de clínica/vínculo/marca pública versionada implementados. Editor local permite nome do aplicativo, quatro paletas, cor personalizada, modo claro/escuro/automático e logos normal/escuro com prévia. Imagens PNG/JPEG são validadas e redimensionadas no aparelho, preservando transparência; cancelar não aplica o rascunho. A marca é persistida no cofre criptografado e removida da interface ao bloquear. Novos PDFs recebem a marca; documentos assinados existentes são preservados.
+
+Build/publish local, formatação, 124 testes .NET, 19 verificações de backup, testes de PDF e personalização em Chromium/WebKit passaram. Ajuda de Configurações e CI atualizadas. Detalhes e limites em WHITE_LABEL_TASKS.md e TESTING.md.
+
+Ainda não há isolamento completo por clínica no Supabase, provisionamento integrado, marca pública antes do login, importação por clínica ou ícone PWA personalizado. Nenhuma migração, alteração de conta remota ou publicação realizada nesta entrega. Produção continua na 0.6.0; validação física no iPad permanece pendente.
+
+## Migração por conta — trabalho local em 08/12/2026
+
+Atualização em 09/12/2026: usuário definiu uma única usuária, sem provedor de e-mail. SMTP não é mais requisito; o fluxo previsto usa conta criada administrativamente, sem cadastro público, e recuperação assistida com o código criptográfico. Guardas locais contra cadastro/envio de e-mail adicionadas, testes de autenticação e sessão passaram. Falta aplicar o bloqueio de cadastro no servidor e integrar/testar provisionamento e recuperação reais. A referência a SMTP no levantamento de 08/12 abaixo é histórica.
+
+Usuário escolheu Supabase com criptografia no aparelho e código separado de recuperação. Plano e evidências em `SUPABASE_MIGRATION_TASKS.md`. Implementados módulos locais de criptografia/autenticação/sessão/cache/arquivos, RPCs SQL e leitura não destrutiva do cofre. Testes locais de criptografia, sessão, SQL, separação de arquivos e Chromium/WebKit passaram, incluindo preservação byte a byte do cofre e retomada de troca de senha interrompida. Ainda não integrados ao fluxo normal da clínica; SQL não aplicado no Supabase; nenhuma migração ou publicação realizada. Configuração de SMTP para confirmação/recuperação de e-mail pendente. Produção permanece na versão 0.6.0 descrita abaixo.
 
 ## Usabilidade e aparência 0.6.0
 
@@ -112,3 +134,4 @@ Documentos e anamneses têm uma biblioteca com pesquisa, filtros e acesso ao edi
 ## Backup diário no iCloud Drive
 
 A cópia criptografada usa nome fixo e traz a data de criação. A restauração está disponível no primeiro acesso. A gravação e a substituição são feitas no app Arquivos. A sincronização ainda requer validação no iPad físico. Consulte DAILY_BACKUP.md.
+

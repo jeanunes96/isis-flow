@@ -9,6 +9,76 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
 jobs:
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.25.0'
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm audit --audit-level high
+      - run: node scripts/gates-security.mjs
+      - run: dotnet restore IsisFlow.sln
+      - name: Audit .NET dependencies
+        run: |
+          dotnet list IsisFlow.sln package --vulnerable --include-transitive --format json > dependency-audit.json
+          node scripts/check-audit.mjs dependency-audit.json
+      - name: Check encryption and account boundaries
+        run: |
+          node scripts/account-crypto-tests.mjs
+          node scripts/account-auth-tests.mjs
+          node scripts/account-session-tests.mjs
+          node scripts/account-files-tests.mjs
+      - name: Test PostgreSQL policies and transactional RPCs
+        env:
+          PGLITE_MODULE: ../.tools/pglite-ci/package/dist/index.js
+        run: |
+          node scripts/install-pglite-tests.mjs
+          ACCOUNT_PROTOCOL=1 node scripts/account-database-tests.mjs
+          node scripts/account-database-tests.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-results
+          path: |
+            TestResults/gates/security.json
+            dependency-audit.json
+  microbenchmarks:
+    name: Microbenchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/benchmark-gates.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: microbenchmark-results
+          path: TestResults/gates/microbenchmarks.json
+  code-review:
+    name: Code review preparation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/gates-review.mjs
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -24,7 +94,6 @@ jobs:
         with:
           version: '11.25.0'
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm audit --audit-level high
       - run: pnpm exec playwright install --with-deps chromium webkit
       - name: Prepare local document import libraries
         run: |
@@ -34,10 +103,8 @@ jobs:
       - run: dotnet build IsisFlow.sln -c Release --no-restore
       - run: dotnet format IsisFlow.sln --verify-no-changes --no-restore
       - run: dotnet test IsisFlow.sln -c Release --no-build --logger trx --results-directory TestResults --collect:"XPlat Code Coverage"
-      - name: Audit dependencies
-        run: |
-          dotnet list IsisFlow.sln package --vulnerable --include-transitive --format json > dependency-audit.json
-          node scripts/check-audit.mjs dependency-audit.json
+      - run: node scripts/build-public-brand.mjs
+      - run: node scripts/public-brand-tests.mjs
       - run: dotnet publish src/IsisFlow.Web -c Release --no-restore
       - name: Build public offline postal directory
         run: python3 scripts/build-cep-directory.py src/IsisFlow.Web/bin/Release/net10.0/publish/wwwroot
@@ -48,11 +115,19 @@ jobs:
           PORT: 5181
         run: |
           node scripts/backup-validation-tests.mjs
+          node scripts/branding-pdf-tests.mjs
           node scripts/serve.mjs > /tmp/isis-flow-preview.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           for attempt in {1..30}; do curl --silent --fail "$APP_URL" > /dev/null && break || sleep 1; done
           for engine in chromium webkit; do
+            BROWSER_ENGINE="$engine" node scripts/public-brand-smoke.mjs
+            BROWSER_ENGINE="$engine" node scripts/account-ui-smoke.mjs
+            BROWSER_ENGINE="$engine" node scripts/account-repository-browser-tests.mjs
+            BROWSER_ENGINE="$engine" node scripts/account-browser-tests.mjs
+            BROWSER_ENGINE="$engine" node scripts/branding-smoke.mjs
+            BROWSER_ENGINE="$engine" node scripts/photos-evolution-smoke.mjs
+            BROWSER_ENGINE="$engine" node scripts/followup-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/workspace-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/documents-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/infrastructure-smoke.mjs
@@ -70,8 +145,53 @@ jobs:
           name: validation-results
           path: |
             TestResults
-            dependency-audit.json
       - uses: actions/upload-artifact@v4
         with:
           name: static-app
           path: src/IsisFlow.Web/bin/Release/net10.0/publish/wwwroot
+  performance:
+    name: Performance
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.25.0'
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm exec playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: static-app
+          path: public
+      - name: Measure cold mobile viewport
+        env:
+          BROWSER_CHANNEL: chromium
+          APP_URL: http://127.0.0.1:5181
+          PORT: 5181
+        run: |
+          node scripts/serve.mjs public > /tmp/performance-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          for attempt in {1..30}; do curl --silent --fail "$APP_URL" > /dev/null && break || sleep 1; done
+          node scripts/performance-gates.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-results
+          path: TestResults/gates/performance.json
+  quality-gates:
+    name: Quality gates
+    if: always()
+    needs: [validate, security, microbenchmarks, code-review, performance]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every gate
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          node -e 'const jobs=JSON.parse(process.env.RESULTS); for(const [name,job] of Object.entries(jobs)) { if(job.result!=="success") { console.error(name+": "+job.result); process.exitCode=1; }}'

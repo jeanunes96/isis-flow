@@ -14,6 +14,8 @@ else
     [Parameter, EditorRequired] public ClinicEntry Patient { get; set; }=default!;
     [Parameter] public string Context { get; set; }="";
     [Parameter] public EventCallback Closed { get; set; }
+    [Parameter] public ClinicEntry? FollowUpTask { get; set; }
+    [Parameter] public EventCallback Recorded { get; set; }
     private string message="",feedback="";
     private bool saved;
     private string ContactNumber => Patient["whatsapp"] != "" ? Patient["whatsapp"] : Patient["phone"];
@@ -33,7 +35,16 @@ else
         try
         {
             var task=new ClinicEntry();task["name"]="Contato manual pelo WhatsApp";task["patient"]=Patient.Id;task["date"]=ClinicalMetrics.SaoPauloDate(DateTimeOffset.UtcNow).ToString("yyyy-MM-dd");task["status"]="Concluída";task["notes"]=message;
-            await State.SaveAsync("Tasks",task);saved=true;feedback="Contato registrado no acompanhamento.";
+            if(FollowUpTask is not null)
+            {
+                task["followUpKind"] = FollowUpTask["followUpKind"]; task["sourceId"] = FollowUpTask["sourceId"];
+                var next = FollowUpTask.Copy(); next["lastContact"] = task["date"]; next["date"] = ClinicalMetrics.SaoPauloDate(DateTimeOffset.UtcNow).AddDays(7).ToString("yyyy-MM-dd");
+                await State.Vault.CommitAsync([new("Tasks",task.Id,task),new("Tasks",next.Id,next)]);
+                await State.LoadAsync();
+            }
+            else await State.SaveAsync("Tasks",task);
+            saved=true;feedback="Contato registrado no acompanhamento.";
+            await Recorded.InvokeAsync();
         }
         catch(JSException){feedback="Não foi possível registrar o contato. Verifique o cofre.";}
     }

@@ -1,0 +1,15 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+const destination = new URL('../.tools/pglite-ci/', import.meta.url);
+const response = await fetch('https://registry.npmjs.org/@electric-sql/pglite/-/pglite-0.6.3.tgz', { redirect: 'error', signal: AbortSignal.timeout(60000) });
+assert.ok(response.ok, 'Unable to download pinned PGlite test dependency');
+const bytes=Buffer.from(await response.arrayBuffer());
+assert.equal(createHash('sha512').update(bytes).digest('base64'),'iTCYXXUbH81ZxLZ2A79/pOSpVfPlP2lzxmWSCKTfvI6C6MoXuouHPl/PJwSPbvdq9YzJX+Vqp0SmsmykrUAYOQ==','PGlite integrity mismatch');
+await mkdir(destination,{recursive:true});
+const archive=new URL('pglite.tgz',destination);
+await writeFile(archive,bytes);
+const { fileURLToPath } = await import('node:url');
+execFileSync('tar',['-xzf',fileURLToPath(archive),'-C',fileURLToPath(destination)],{stdio:'inherit'});
+console.log('Pinned PGlite 0.6.3 test dependency installed after SHA-512 verification.');

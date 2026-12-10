@@ -1,0 +1,1 @@
+window.isisPublicBrandConfig=Object.freeze({"schemaVersion":1,"clinicId":"8e668fc1-0679-4a3a-b516-73faf61e9d16","appName":"ISIS Flow","clinicName":"ISIS VITALITÉ","preset":"rose","accent":"#9a4960","mode":"system","logoDataUrl":null,"logoDarkDataUrl":null});
