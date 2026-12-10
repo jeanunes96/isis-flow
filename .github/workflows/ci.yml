@@ -4,6 +4,9 @@ on:
     branches-ignore: [main]
   pull_request:
   workflow_call:
+concurrency:
+  group: validate-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 permissions:
   contents: read
 env:
@@ -121,6 +124,7 @@ jobs:
           trap 'kill "$server_pid"' EXIT
           for attempt in {1..30}; do curl --silent --fail "$APP_URL" > /dev/null && break || sleep 1; done
           for engine in chromium webkit; do
+            BROWSER_ENGINE="$engine" node scripts/account-setup-tests.mjs
             BROWSER_ENGINE="$engine" node scripts/public-brand-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/account-ui-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/account-repository-browser-tests.mjs

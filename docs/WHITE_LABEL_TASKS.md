@@ -2,7 +2,9 @@
 
 Solicitado em 09/12/2026. Atualização em 10/12: a candidata 0.7.0 integra marca pública, temas/logos, manifesto e ícones por instalação, protocolo criptográfico por clínica, vínculo imutável, cache/fila segregados, login e importação não destrutiva. Testes locais de conta, recuperação, marca e isolamento passaram. As seções de 09/12 abaixo preservam o histórico da primeira entrega.
 
-Permanecem pendentes a aplicação do SQL e o bloqueio de cadastro público no Supabase, o provisionamento da profissional, os testes de duas contas pela API real, a execução remota dos gates e a publicação. A migração clínica deve ocorrer voluntariamente no aparelho de origem. Validação física no iPad ainda não realizada. Evidências atuais em ACTION_PLAN_2026_12.md, IMPLEMENTATION_STATUS.md e ACCOUNT_SECURITY_REVIEW.md.
+Atualização remota em 10/12: SQL 001/002 aplicado, sete tabelas verificadas com RLS ativo e POSTs anônimos a `clinic_context`/`clinic_snapshot` recusados com HTTP 401. E-mail da clínica fornecido; senha e vínculo administrativo ainda pendentes. Cadastro público permanece habilitado (`disable_signup=false`), aguardando aprovação específica para bloquear na interface. Isolamento entre duas contas pela API real ainda precisa ser comprovado.
+
+O [PR #1](https://github.com/jeanunes96/isis-flow/pull/1) está em rascunho. Primeira CI falhou em dependência vulnerável e whitespace; correções de `Microsoft.Extensions.Validation` 10.0.16 e oito finais de arquivo concluídas, com auditoria NuGet local aprovada. Nova CI pendente. Os 143 testes .NET passaram localmente. Produção continua 0.6.0; não houve nova publicação. A migração clínica deve ocorrer voluntariamente no aparelho de origem. Validação física no iPad ainda não realizada. Evidências atuais em ACTION_PLAN_2026_12.md, IMPLEMENTATION_STATUS.md e ACCOUNT_SECURITY_REVIEW.md.
 
 ## Resultado esperado
 

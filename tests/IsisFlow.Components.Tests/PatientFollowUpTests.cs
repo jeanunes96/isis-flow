@@ -69,4 +69,3 @@ public class PatientFollowUpTests
         Assert.Empty(PatientFollowUp.Opportunities([patient], [], [quote], [], Today));
     }
 }
-

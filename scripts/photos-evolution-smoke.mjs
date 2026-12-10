@@ -39,5 +39,3 @@ try{
  await page.setViewportSize({width:390,height:844}); assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  console.log(JSON.stringify({engine:name,passed:['Histórico por atendimento e pares separados','Cancelar exclusão preserva foto; excluir remove e audita','Mapa impede exclusão; concorrência não deixa referência inválida','Layout móvel sem overflow horizontal']}));
 }finally{await browser.close();}
-
-

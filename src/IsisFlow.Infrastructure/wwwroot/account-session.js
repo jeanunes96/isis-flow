@@ -134,4 +134,3 @@ export function createAccountSession(auth, config) {
     function identity() { return active ? { owner: current().owner, clinic: active.clinic, vault: active.vault, offline: !!active.offline } : null; }
     return Object.freeze({ open, openOffline, confirmRecoveryCode, passwordChange, recover, encrypt, decrypt, identity, lock: clear });
 }
-

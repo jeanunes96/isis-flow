@@ -164,5 +164,3 @@ else
 @code {
     private RenderFragment TemplateActions => @<div class="template-editor-actions"><div><button @onclick="CloseEditor">Cancelar</button><button class="primary" disabled="@(busy || brandingBusy)" @onclick="SaveEntry">@(busy ? "Salvando…" : "Salvar")</button></div><button class="template-pdf-action" @onclick="PrintEntry">Imprimir / salvar PDF</button><small>Salvo no cofre deste aparelho ao tocar em Salvar.</small></div>;
 }
-
-

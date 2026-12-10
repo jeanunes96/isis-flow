@@ -54,10 +54,3 @@ try {
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({engine:name,passed:['Retorno com consentimento e inatividade configurável','Programação persistida, contato manual, cooldown, adiamento e conclusão','Sem overflow 390/768/1024/1366; nenhum envio de mensagem executado']}));
 } finally {await browser.close();}
-
-
-
-
-
-
-

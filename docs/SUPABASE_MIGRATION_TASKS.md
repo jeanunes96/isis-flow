@@ -2,12 +2,14 @@
 
 ## Estado atual: candidata local 0.7.0
 
-Produção permanece na **0.6.0**. A versão **0.7.0 é candidata local**, ainda não publicada. Nenhum dado clínico real foi importado. As migrações SQL não foram aplicadas no Supabase e o provisionamento/login da profissional permanece pendente. Não confundir validação local com ativação remota.
+Produção permanece na **0.6.0**. A versão **0.7.0 é candidata**, ainda não publicada. Nenhum dado clínico real foi importado. SQL 001/002 aplicado no Supabase em 10/12, com sete tabelas verificadas na interface com RLS ativo. POSTs anônimos às RPCs `clinic_context` e `clinic_snapshot` retornaram HTTP 401; falta validar acesso autorizado e isolamento entre duas contas reais. E-mail da clínica fornecido; senha e vínculo administrativo da profissional permanecem pendentes.
+
+Cadastro público continua habilitado (`disable_signup=false`), aguardando aprovação específica da ação de bloqueio na interface. O [PR #1](https://github.com/jeanunes96/isis-flow/pull/1) está em rascunho: primeira CI falhou em dependência vulnerável e whitespace; versão 10.0.16 de `Microsoft.Extensions.Validation` e oito finais de arquivo corrigidos. Auditoria NuGet real e 143 testes .NET passaram localmente; nova CI pendente. Não confundir essas evidências com provisionamento/login real da profissional, migração dos pacientes ou homologação física no iPad.
 
 ### Implementado e testado localmente em 10/12
 
 - Entrada por conta integrada ao aplicativo, com criação administrativa prevista, confirmação do código criptográfico, bloqueio, troca de senha e recuperação assistida. O acesso ao cofre legado permanece disponível durante a transição e não é apagado.
-- Protocolo v2 liga a chave clínica à clínica e o envelope de senha ao proprietário. SQL 002 exige vínculo ativo e imutável; piloto com um proprietário por clínica. SQL 001/002 validado em PGlite, sem aplicação remota.
+- Protocolo v2 liga a chave clínica à clínica e o envelope de senha ao proprietário. SQL 002 exige vínculo ativo e imutável; piloto com um proprietário por clínica. SQL 001/002 validado em PGlite e posteriormente aplicado no Supabase, conforme estado remoto acima.
 - `account-repository.js` integrado por `account-bridge.js` às operações clínicas. Cache por projeto/usuário/clínica, transações locais atômicas, fila criptografada e identificadores idempotentes. Resposta perdida não duplica a operação. Snapshot remoto é autenticado e validado antes de substituir a cópia local.
 - Acesso offline após uma entrada online neste aparelho: chave aberta somente em memória, envelopes e dados criptografados no IndexedDB. Índice local usa hash do e-mail e identificadores opacos; não persiste e-mail, senha nem token. Para sincronizar após entrada offline, é preciso autenticar novamente com conexão.
 - Importação com prévia, confirmação de backup externo, staging, conferência de retorno e promoção. IDs, versões e fonte são preservados. Preparação e envio divididos por quantidade/tamanho; retomar a mesma importação não duplica registros. Conta já preenchida não é mesclada silenciosamente.
@@ -24,8 +26,8 @@ Produção permanece na **0.6.0**. A versão **0.7.0 é candidata local**, ainda
 
 ### Pendências de ativação remota
 
-1. Aplicar as migrações verificadas no projeto Supabase e conferir políticas/RPCs reais.
-2. Desabilitar cadastro público no servidor e provisionar a conta da profissional, usando o e-mail definido por ela e credencial derivada. Nenhum SMTP é requisito deste piloto.
+1. Completar a verificação autenticada das políticas/RPCs no Supabase: SQL já aplicado, RLS ativo e recusa anônima confirmados.
+2. Após a aprovação específica pendente, desabilitar cadastro público no servidor e provisionar senha/vínculo da profissional, usando o e-mail já fornecido e credencial derivada. Nenhum SMTP é requisito deste piloto.
 3. Testar API real com duas contas fictícias, acesso anônimo, troca de identificadores, concorrência, recuperação e tentativas de acesso cruzado; não usar prontuários reais para testes.
 4. Publicar somente após gates e HTTPS aprovados; conferir login/importação fictícia no endereço final.
 5. Validar fisicamente o iPad e iniciar a importação real no aparelho que contém o cofre, depois de conferir o backup externo. Só declarar migração real após leitura de retorno e conferência dos dados/fotos pela profissional.

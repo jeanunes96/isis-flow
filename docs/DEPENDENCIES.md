@@ -21,3 +21,9 @@ Dexie 4.4.7 tem integridade `sha512-wemFiCl3DTCnfzyqepUTX1ugbYbkTrw3aEZOG7YjAOUo
 jsPDF 4.2.1 tem integridade `sha512-YyAXyvnmjTbR4bHQRLzex3CuINCDlQnBqoSYyjJwTP2x9jDLuKDzy7aKUl0hgx3uhcl7xzg32agn5vlie6HIlQ==`.
 
 Atualizações devem passar pela regressão de criptografia, documentos, backup, offline e navegadores. O projeto usa componentes Blazor próprios para a interface. MudBlazor e FluentValidation não foram adicionados nesta implementação.
+
+## Correção de segurança .NET — 10/12/2026
+
+A CI detectou `Microsoft.Extensions.Validation` 10.0.0 como dependência transitiva. O [aviso oficial Microsoft CVE-2026-136568](https://github.com/dotnet/announcements/issues/544) e o [advisory GHSA-rqwp-67g9-2w53](https://github.com/advisories/GHSA-rqwp-67g9-2w53) indicam vulnerabilidade de negação de serviço por acúmulo quadrático de erros na validação, corrigida em 10.0.16.
+
+`IsisFlow.UI.csproj` referencia explicitamente `Microsoft.Extensions.Validation` 10.0.16. O restore confirmou essa versão resolvida também no Web e nos testes, sem exigir alteração dos demais pacotes Blazor. A auditoria NuGet real, incluindo transitivas, passou no gate existente sem vulnerabilidades altas/críticas reportadas; relatório local em `TestResults/dependency-audit-fixed.json`. Os 143 testes .NET passaram (44 Domain, 3 Application, 96 componentes). Nenhum alerta foi ignorado e o gate não foi enfraquecido. O artefato deve ser recompilado e validado antes da publicação.

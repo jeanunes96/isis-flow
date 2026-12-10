@@ -19,6 +19,22 @@ Falhas entre criação Auth e vínculo não apagam a conta automaticamente. Conf
 
 ## Recuperação
 
+### Alternativa sem chave administrativa no computador
+
+O ajudante local `scripts/serve-account-setup.mjs --email EMAIL` abre somente um servidor em `127.0.0.1`, com porta temporária e duração de 30 minutos. Não faz chamadas ao Supabase, não recebe senhas por HTTP e não cria usuários. Não pertence ao aplicativo publicado.
+
+1. A profissional abre o endereço local e informa a senha desejada duas vezes. A derivação ocorre no navegador com o mesmo `authenticationCredential` usado pelo aplicativo.
+2. Toca em **Preparar credencial** e depois **Copiar credencial para o Supabase**. O valor derivado não aparece na página; os campos de senha são limpos. A credencial copiada também é secreta.
+3. A própria profissional cola o valor em **Password** de **Create User** no painel Supabase, mantendo o e-mail escolhido e confirmação administrativa. Não enviar senha ou credencial pelo chat. O assistente não deve ler a área de transferência.
+4. Depois da criação, limpar a área de transferência pelo botão, fechar a página e encerrar o servidor com Ctrl+C. O administrador vincula o UID criado à clínica; somente então a conta poderá abrir o aplicativo.
+5. No aplicativo, usar a senha original escolhida, não a credencial derivada. Guardar e confirmar o código de recuperação exibido no primeiro acesso.
+
+O servidor recusa POST, Host diferente, requisições cross-site e rotas desconhecidas. CSP bloqueia rede de aplicação, formulários externos, frames, workers e recursos externos; respostas usam no-store. O único módulo servido é o código criptográfico existente. Não usa cookies, localStorage, IndexedDB, arquivos de senha nem logs de entradas. A área de transferência pertence ao sistema: limpar depois do uso e evitar colar o segredo em outro destino.
+
+`account-setup-tests.mjs` verifica política HTTP, derivação, confirmação e ausência de persistência/transmissão de senha em Chromium/WebKit com valores fictícios. As chamadas Clipboard API são simuladas nos testes para não alterar a área de transferência real do computador.
+
+### Redefinição com ferramenta administrativa
+
 ```text
 node scripts/account-admin.mjs reset --email EMAIL --user UID --execute
 ```

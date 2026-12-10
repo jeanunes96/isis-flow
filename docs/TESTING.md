@@ -1,5 +1,13 @@
 # Evidências de testes — 29/11/2026
 
+## Candidata 0.7.0 — 10/12/2026
+
+Build sem avisos, formatação, publish local e 143 testes .NET passaram (44 Domain, 3 Application, 96 componentes). Chromium/WebKit passaram login, confirmação de recuperação, importação preservando o fingerprint do cofre, offline, recuperação, sincronização automática, falha de rede com fila preservada e retomada. Marca pública, fotografias/evolução, acompanhamento e tour de 20 telas também passaram nos dois motores. Repositório rejeita backup adulterado e snapshot corrompido antes de substituir dados; impede substituição de referências a anexos ausentes no aparelho.
+
+Gates locais: 90 arquivos verificados, microbenchmark 1,22 ms, abertura mediana 526 ms, transferência 10,31 MB, maior tarefa 183 ms e CLS zero. SQL001/002 passaram em PostgreSQL local. No Supabase real, sete tabelas foram verificadas com RLS habilitado e chamadas anônimas a clinic_context/clinic_snapshot foram recusadas (401). Isso ainda não comprova isolamento pela API entre duas contas reais.
+
+PR #1 e CI remota em andamento. A primeira execução identificou Microsoft.Extensions.Validation 10.0.0 vulnerável e linhas vazias extras no diff; correções são exigidas antes da publicação. Nenhuma migração de dados reais ou validação física no iPad foi feita.
+
 ## White label local — 09/12/2026
 
 Build e publish Release locais, formatação e 124 testes .NET passaram: 44 Domain, 3 Application e 77 componentes/regras. Os contratos de clínica/vínculo não substituem autorização no servidor; estes testes não comprovam isolamento Supabase.
