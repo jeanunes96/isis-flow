@@ -335,6 +335,16 @@ public partial class ClinicApp
         var related = State.Data.ToDictionary(pair => pair.Key, pair => pair.Value.Where(row => row["patient"] == patient.Id || (pair.Key == "Patients" && row.Id == patient.Id)).ToArray());
         if (await JS.InvokeAsync<bool>("confirm", "Exportar dados pessoais em arquivo sem criptografia para este dispositivo?")) await State.Vault.DownloadAsync("paciente.json", JsonSerializer.Serialize(related), "application/json");
     });
+    private Task CancelAppointment(string id) => Run(async () =>
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Cancelar este agendamento e liberar o horário? O registro ficará no histórico."))
+            return;
+
+        await State.CancelAppointmentAsync(id);
+        CloseEditor();
+        message = "Agendamento cancelado. O horário está livre.";
+    });
+
     private Task StartAppointment(ClinicEntry appointment) => Run(async () =>
     {
         if (appointment["status"] is not "Agendado" and not "Confirmado" and not "Em atendimento") throw new DomainException("Este agendamento não pode iniciar um novo atendimento.");
@@ -452,5 +462,3 @@ public partial class ClinicApp
         if (accountBridge is not null) { try { await accountBridge.DisposeAsync(); } catch (JSDisconnectedException) { } }
     }
 }
-
-
