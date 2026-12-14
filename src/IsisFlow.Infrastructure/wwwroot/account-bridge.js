@@ -7,12 +7,73 @@ import { openAccountCache } from './account-cache.js';
 import { accountDevice } from './account-devices.js';
 
 const auth = createAccountAuth(accountConfig), session = createAccountSession(auth,accountConfig);
-let repository, source, timeoutMinutes=5, activity=Date.now(), epoch=0, pendingAccess=false, loginEmail='', syncFailed=false;
+const accountIdleMs = 60 * 60 * 1000;
+const tabStorageKey = 'isis-flow-reload-id';
+let repository, source, activity=Date.now(), epoch=0, pendingAccess=false, loginEmail='', syncFailed=false;
+let reloadId;
 const accountChanged=()=>globalThis.dispatchEvent?.(new CustomEvent('isis-account-status-changed'));
 function check(stamp) {if(stamp!==epoch)throw new Error('A conta foi bloqueada. Entre novamente.');}
-const touch=()=>{activity=Date.now();};
+function checkIdle() {
+    if ((repository || pendingAccess) && Date.now() - activity >= accountIdleMs) lock();
+}
+const touch=()=>{checkIdle();activity=Date.now();};
 for (const event of ['pointerdown','keydown']) globalThis.addEventListener?.(event,touch,{passive:true});
-setInterval(()=>{if((repository || pendingAccess) && Date.now()-activity >= timeoutMinutes*60000) lock();},15000);
+globalThis.addEventListener?.('pageshow', checkIdle);
+globalThis.document?.addEventListener('visibilitychange', checkIdle);
+setInterval(checkIdle, 1000);
+
+function enableReloadHandoff() {
+    try {
+        reloadId = crypto.randomUUID();
+        sessionStorage.setItem(tabStorageKey, reloadId);
+    } catch { reloadId = undefined; }
+}
+
+globalThis.addEventListener?.('pagehide', event => {
+    const worker = globalThis.navigator?.serviceWorker?.controller;
+    if (event.persisted || !worker || !reloadId || !repository || Date.now() - activity >= accountIdleMs) return;
+    try {
+        worker.postMessage({ type: 'ISIS_STORE_RELOAD', id: reloadId, activity, loginEmail,
+            authentication: auth.handoff(), account: session.handoff() });
+    } catch { /* If the browser cannot transfer the session, require login. */ }
+});
+
+async function takeReloadHandoff() {
+    const id = sessionStorage.getItem(tabStorageKey);
+    sessionStorage.removeItem(tabStorageKey);
+    const worker = globalThis.navigator?.serviceWorker?.controller;
+    if (!id || !worker || performance.getEntriesByType('navigation')[0]?.type !== 'reload') return null;
+    const channel = new MessageChannel();
+    try {
+        return await new Promise((resolve, reject) => {
+            const timeout = setTimeout(resolve, 1500, null);
+            channel.port1.onmessage = event => {
+                clearTimeout(timeout);
+                resolve(event.data);
+            };
+            try { worker.postMessage({ type: 'ISIS_TAKE_RELOAD', id }, [channel.port2]); }
+            catch (error) { clearTimeout(timeout); reject(error); }
+        });
+    } finally { channel.port1.close(); }
+}
+
+export async function resumeAccount() {
+    try {
+        const saved = await takeReloadHandoff();
+        if (!saved || Date.now() - saved.activity >= accountIdleMs) return false;
+        const stamp = epoch;
+        activity = saved.activity;
+        loginEmail = saved.loginEmail;
+        if (!saved.account.offline) auth.resume(saved.authentication);
+        session.resume(saved.account);
+        pendingAccess = true;
+        await ready(stamp, false);
+        return Boolean(repository);
+    } catch {
+        clear(false);
+        return false;
+    }
+}
 export async function signIn(email,password) {
     clear(false); const stamp=epoch; pendingAccess=true;touch();loginEmail=email;
     await auth.signIn(email,password);
@@ -21,9 +82,9 @@ export async function signIn(email,password) {
     if(!opened.needsRecoveryConfirmation) await ready(stamp);
     return opened;
 }
-async function ready(stamp=epoch) {
+async function ready(stamp=epoch, refreshActivity=true) {
     const next=createAccountRepository({auth,session,config:accountConfig});
-    try {await next.open();check(stamp);if(!session.identity()?.offline)await accountDevice(accountConfig.project,loginEmail,session.identity());check(stamp);repository=next;pendingAccess=false;touch();}
+    try {await next.open();check(stamp);if(!session.identity()?.offline)await accountDevice(accountConfig.project,loginEmail,session.identity());check(stamp);repository=next;pendingAccess=false;if(refreshActivity)touch();else checkIdle();if(repository)enableReloadHandoff();}
     catch(error){next.close();throw error;}
 }
 export async function confirmRecovery(code) {const stamp=epoch;await session.confirmRecoveryCode(code);check(stamp);await ready(stamp);}
@@ -56,6 +117,8 @@ export async function migrate(backupConfirmed) {
     const result=await repository.importLegacy(source,{backupConfirmed}); source=undefined;return result;
 }
 function clear(emitEvent) {
+    if (reloadId) { try { sessionStorage.removeItem(tabStorageKey); } catch {} }
+    reloadId = undefined;
     epoch++;repository?.close();repository=undefined;source=undefined;pendingAccess=false;loginEmail='';syncFailed=false;session.lock();legacy.lock(emitEvent);
 }
 export function lock() {clear(true);}
@@ -65,7 +128,6 @@ export const unlock=password=>legacy.unlock(password);
 export function setIdleTimeout(minutes) {
     if(!Number.isInteger(minutes)||minutes<1||minutes>60)throw new Error('O bloqueio por inatividade deve ser entre 1 e 60 minutos.');
     if(!repository)legacy.setIdleTimeout(minutes);
-    timeoutMinutes=minutes;touch();
 }
 export const getAll=store=>repository ? repository.getAll(store) : legacy.getAll(store);
 export const getSnapshot=stores=>repository ? repository.getSnapshot(stores) : legacy.getSnapshot(stores);

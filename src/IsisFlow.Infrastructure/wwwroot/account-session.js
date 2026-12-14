@@ -132,5 +132,14 @@ export function createAccountSession(auth, config) {
         return result;
     }
     function identity() { return active ? { owner: current().owner, clinic: active.clinic, vault: active.vault, offline: !!active.offline } : null; }
-    return Object.freeze({ open, openOffline, confirmRecoveryCode, passwordChange, recover, encrypt, decrypt, identity, lock: clear });
+    function resume(previous) {
+        if (!(previous?.key instanceof CryptoKey) || previous.key.extractable || previous.key.algorithm.name !== 'AES-GCM'
+            || !previous.owner || !previous.clinic || !previous.vault || (!previous.offline && auth.identity()?.owner !== previous.owner))
+            throw new Error('Sessão indisponível. Entre novamente.');
+        generation++;
+        setup = undefined;
+        active = { ...previous };
+    }
+    return Object.freeze({ open, openOffline, confirmRecoveryCode, passwordChange, recover, encrypt, decrypt,
+        identity, lock: clear, resume, handoff: () => ({ ...current() }) });
 }

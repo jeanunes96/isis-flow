@@ -1,6 +1,6 @@
 import { authenticationCredential } from './account-crypto.js';
 
-// Tokens live only in this closure. Reload/lock requires authentication again.
+// Tokens stay in memory, including during a one-time same-tab reload handoff.
 // Requests are never cached and cannot follow redirects to a different origin.
 export function createAccountAuth(config, transport = globalThis.fetch.bind(globalThis)) {
     if (!/^[a-z]{20}$/.test(config.project) || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publishableKey)
@@ -66,6 +66,12 @@ export function createAccountAuth(config, transport = globalThis.fetch.bind(glob
         return identity();
     }
     function identity() { return session ? { owner: session.owner, email: session.email } : null; }
+    function resume(previous) {
+        if (!previous?.access || !previous.refresh || !previous.owner || !Number.isFinite(previous.expires))
+            throw new Error('Sessão indisponível. Entre novamente.');
+        clear();
+        session = { ...previous };
+    }
     async function token() {
         if (!session) throw new Error('Entre na sua conta para continuar.');
         if (session.expires > Date.now() + 60000) return session.access;
@@ -136,5 +142,6 @@ export function createAccountAuth(config, transport = globalThis.fetch.bind(glob
         } catch { return { revoked: false }; }
     }
     return Object.freeze({ signIn, signUp, requestRecovery, verifyEmailCode, rpc,
-        updateAuthenticationPassword, signOut, lock: clear, identity });
+        updateAuthenticationPassword, signOut, lock: clear, identity, resume,
+        handoff: () => session ? { ...session } : null });
 }

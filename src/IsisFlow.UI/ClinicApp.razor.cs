@@ -24,7 +24,6 @@ public partial class ClinicApp
         await State.LoadAsync();
         accountMode = unlocked = true;
         await ApplyBrand();
-        await State.Vault.SetIdleTimeoutAsync(ClinicPreferences.IdleMinutes(State.Profile));
         await ReadBackupMetadata();
         await ReadAccountSyncStatus();
     }
@@ -105,7 +104,12 @@ public partial class ClinicApp
     private IEnumerable<ClinicEntry> PeriodMoney => FilterPeriod(State.Rows("FinancialTransactions"));
     protected override async Task OnInitializedAsync()
     {
-        try { exists = (await State.Vault.StatusAsync()).Exists; }
+        try
+        {
+            exists = (await State.Vault.StatusAsync()).Exists;
+            accountBridge ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/IsisFlow.Infrastructure/account-bridge.js");
+            if (await accountBridge.InvokeAsync<bool>("resumeAccount")) await AccountOpened();
+        }
         catch { error = "Armazenamento indisponível. Verifique se o navegador permite salvar dados neste dispositivo."; }
         loading = false;
     }
