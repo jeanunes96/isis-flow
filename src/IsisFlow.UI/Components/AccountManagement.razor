@@ -2,6 +2,7 @@
 <section class="panel">
     <h2>Conta e sincronização</h2>
     <p>@status</p>
+    <p class="muted">A conta bloqueia após 1 hora sem uso. Você também pode bloquear a qualquer momento.</p>
     <button disabled="@(busy || offline)" @onclick="Synchronize">Sincronizar agora</button>
     @if(offline){<p>Conecte este aparelho à internet e entre novamente na mesma conta. As alterações pendentes continuam guardadas neste aparelho.</p><button disabled="@busy" @onclick="RequireLogin">Bloquear para entrar com internet</button>}
     <details>

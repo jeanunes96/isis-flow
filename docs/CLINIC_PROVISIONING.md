@@ -43,4 +43,6 @@ Exige email correspondente ao UID já existente. Redefine somente a credencial A
 
 ## Offline
 
+A sessão da conta bloqueia após 60 minutos sem interação. Em um recarregamento normal da mesma aba, o service worker pode entregar a sessão anterior uma única vez e mantém o prazo de inatividade original. Ele conserva a chave não exportável e os tokens somente em memória por até 20 segundos durante a transição. O identificador aleatório da transição fica no armazenamento da aba. Se o navegador encerrar o processo ou não conseguir transferir a sessão, o aplicativo apresenta o formulário de acesso.
+
 `session.openOffline(password, snapshot)` aceita snapshot previamente salvo no aparelho com owner, clinic, vault, key e revision. A chave permanece somente em memória; não persiste token Auth. Alteração de senha exige conexão. Suspensão de acesso no servidor impede novas operações online; não revoga instantaneamente cópias offline já existentes. Não apresentar cache local como confirmação de autorização atual do servidor.

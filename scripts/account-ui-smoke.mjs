@@ -4,15 +4,15 @@ import { authenticationCredential } from '../src/IsisFlow.Infrastructure/wwwroot
 const require=createRequire(import.meta.url),{chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const engineName=process.env.BROWSER_ENGINE||'chromium',engine=engineName==='webkit'?webkit:chromium;
 const browser=await engine.launch({headless:true,...(engineName==='chromium'?{channel:process.env.BROWSER_CHANNEL||'chrome'}:{})});
-const context=await browser.newContext({viewport:{width:1366,height:1024},serviceWorkers:'block'}),page=await context.newPage();
+const context=await browser.newContext({viewport:{width:1366,height:1024}}),page=await context.newPage();
 page.setDefaultTimeout(10000);
 const project='hvfvetprmcteajibwgxq',owner='11111111-1111-4111-8111-111111111111',clinic='8e668fc1-0679-4a3a-b516-73faf61e9d16';
 const password='Conta-Ficticia-2026!',legacyPassword='Cofre-Ficticio-2026!',newPassword='Conta-Recuperada-2026!',email='ficticia@example.invalid';
 let credential=await authenticationCredential(project,password),snapshot,staging=[],networkFailed=false;
 const errors=[],requests=[];page.on('pageerror',error=>errors.push(error.message));
-await page.route(`https://${project}.supabase.co/**`,async route=>{
-  if(networkFailed){await route.abort('failed');return;}
-  const req=route.request(),body=req.postDataJSON(),path=new URL(req.url()).pathname;requests.push(body);
+await page.exposeFunction('mockClinicAccountRequest', async (path, body) => {
+  if (networkFailed) return null;
+  requests.push(body);
   let value=null,status=200;
   if(path==='/auth/v1/token') {
     if(body.password!==credential)status=400;
@@ -35,13 +35,26 @@ await page.route(`https://${project}.supabase.co/**`,async route=>{
       value=++snapshot.revision;
     } else throw new Error(`Unexpected RPC ${name}`);
   }
-  await route.fulfill({status,contentType:'application/json',body:JSON.stringify(value)});
+  return { status, value };
 });
+await page.addInitScript(origin => {
+  const actualFetch = window.fetch.bind(window);
+  window.fetch = async (input, options) => {
+    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    if (url.origin !== origin) return actualFetch(input, options);
+    const result = await window.mockClinicAccountRequest(url.pathname, JSON.parse(options?.body ?? 'null'));
+    if (!result) throw new TypeError('Falha de conexão simulada');
+    return new Response(JSON.stringify(result.value), {
+      status: result.status, headers: { 'Content-Type': 'application/json' }
+    });
+  };
+}, `https://${project}.supabase.co`);
 const button=name=>page.getByRole('button',{name,exact:true});
 async function enter(pwd,offline=false){await page.getByLabel('E-mail da conta',{exact:true}).fill(email);await page.getByLabel('Senha da conta',{exact:true}).fill(pwd);await button(offline?'Abrir cópia offline':'Entrar na conta').click();}
 try {
   await page.goto(process.env.APP_URL||'http://127.0.0.1:5181');
   await page.getByRole('heading',{name:'Entrar com minha conta'}).waitFor();
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 30000 });
   const original=await page.evaluate(async password=>{
     const vault=await import('./_content/IsisFlow.Infrastructure/vault.js');await vault.create(password);
     await vault.commit([{store:'Patients',id:'patient-fake',value:{id:'patient-fake',fields:{name:'Paciente Integração Fictícia',status:'Ativo'},createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}}]);
@@ -84,7 +97,24 @@ try {
   await page.getByLabel('Nova senha para recuperar',{exact:true}).fill(newPassword);await page.getByLabel('Confirmar nova senha para recuperar').fill(newPassword);
   await page.getByLabel('Confirmar nova senha para recuperar').press('Enter');await page.locator('.app-shell').waitFor();
   await button('Bloquear').click();await enter(newPassword);await page.locator('.app-shell').waitFor();
+  const tokenRequests = () => requests.filter(body => body?.password && body?.email).length;
+  const loginsBeforeReload = tokenRequests();
+  await page.reload();
+  await page.locator('.app-shell').waitFor();
+  assert.equal(tokenRequests(), loginsBeforeReload, 'Reload must not send the account password again');
+  await button('Bloquear').click();
+  await page.reload();
+  await page.getByRole('heading',{name:'Entrar com minha conta'}).waitFor();
+  assert.equal(await page.locator('.app-shell').count(), 0);
+  await page.clock.install();
+  await enter(newPassword);await page.locator('.app-shell').waitFor();
+  await page.clock.fastForward(59 * 60 * 1000);
+  assert.equal(await page.locator('.app-shell').count(), 1);
+  await page.clock.fastForward(60 * 1000);
+  await page.getByRole('heading',{name:'Entrar com minha conta'}).waitFor();
+  await page.reload();
+  await page.getByRole('heading',{name:'Entrar com minha conta'}).waitFor();
   const payload=JSON.stringify(requests);assert.ok(!payload.includes('Paciente Integração Fictícia'));assert.ok(!payload.includes(legacyPassword));assert.ok(!payload.includes(newPassword));assert.ok(!payload.includes(password));
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({engineName,passed:['Login and recovery confirmation','Non-destructive legacy import through UI','Offline access with real encrypted cache','Recovery and new password login','No plaintext clinical data or raw password transmitted']}));
+  console.log(JSON.stringify({engineName,passed:['Login and recovery confirmation','Non-destructive legacy import through UI','Offline access with real encrypted cache','Recovery and new password login','Same-tab reload, explicit lock and 60-minute inactivity limit','No plaintext clinical data or raw password transmitted']}));
 }catch(error){console.error({alerts:await page.getByRole('alert').allTextContents(),errors,remoteInitialized:!!snapshot,records:snapshot?.records.length});throw error;}finally{await browser.close();}
