@@ -15,7 +15,19 @@
         var store = field.Type switch { "patient" => "Patients", "procedure" => "Procedures", "product" => "Products", "supplier" => "Suppliers", _ => "ConsentTemplates" };
         <select aria-label="@field.Label" disabled="@(ReadOnlyIdentity && field.Key == "patient")" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty"><option value="">Selecionar</option>@foreach(var row in State.Rows(store).Where(r => ((field.Type == "consent" ? r["status"] == "Aprovado" : r["status"] is not "Arquivado" and not "Inativo") || r.Id == Entry[field.Key]))){<option value="@row.Id">@row["name"]</option>}</select>
     }
-    else if (field.Type == "select") { <select aria-label="@field.Label" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty"><option value="">Selecionar</option>@foreach(var option in field.Options ?? []) {<option>@option</option>}</select> }
+    else if (field.Type == "select")
+    {
+        var options = field.Options ?? [];
+        if (Spec.Store == "Appointments" && field.Key == "status")
+            options = options.Where(option => option != "Cancelado" || Entry[field.Key] == "Cancelado").ToArray();
+        <select aria-label="@field.Label" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty">
+            <option value="">Selecionar</option>
+            @foreach (var option in options)
+            {
+                <option>@option</option>
+            }
+        </select>
+    }
     else if (field.Type is "date" or "datetime-local" or "time" or "month" or "week") { <input type="@field.Type" step="any" readonly="@((Spec.Store == "FinancialTransactions" && (field.Key is "paid" or "fee" || (field.Key == "splitCount" && State.Rows(Spec.Store).Any(row=>row.Id==Entry.Id)))) || (ReadOnlyIdentity && field.Key == "date"))" value="@Entry[field.Key]" @onisischange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty" /> }
     else { <input type="@field.Type" step="any" readonly="@((Spec.Store == "FinancialTransactions" && (field.Key is "paid" or "fee" || (field.Key == "splitCount" && State.Rows(Spec.Store).Any(row=>row.Id==Entry.Id)))) || (ReadOnlyIdentity && field.Key == "date"))" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty" /> }
     </label>

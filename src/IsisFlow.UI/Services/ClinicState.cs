@@ -49,6 +49,21 @@ public sealed class ClinicState(IJSRuntime js)
             Data[store] = records.Select(record => record.Deserialize<ClinicEntry>(options) ?? throw new InvalidOperationException("Registro inválido no cofre.")).ToList();
     }
     public void Clear() => Data.Clear();
+    public bool CanCancelAppointment(string id) =>
+        Rows("Appointments").Find(row => row.Id == id)?["status"] is "Agendado" or "Confirmado";
+
+    public async Task CancelAppointmentAsync(string id)
+    {
+        var appointment = Rows("Appointments").Find(row => row.Id == id);
+        if (appointment?["status"] == "Cancelado") return;
+        if (appointment is null || !CanCancelAppointment(id))
+            throw new DomainException("Só é possível cancelar agendamentos agendados ou confirmados.");
+
+        var cancelled = appointment.Copy();
+        cancelled["status"] = "Cancelado";
+        await SaveAsync("Appointments", cancelled);
+    }
+
     public async Task SaveAsync(string store, ClinicEntry entry)
     {
         Validate(store, entry);
@@ -94,7 +109,7 @@ public sealed class ClinicState(IJSRuntime js)
                 var referencedStore = field.Type switch { "patient" => "Patients", "procedure" => "Procedures", "product" => "Products", "supplier" => "Suppliers", _ => "ConsentTemplates" };
                 var referenced = Rows(referencedStore).SingleOrDefault(row => row.Id == entry[field.Key]);
                 if (referenced is null) throw new DomainException($"O registro de {field.Label.ToLowerInvariant()} não existe.");
-                if (store == "Appointments" && referenced["status"] is "Arquivado" or "Inativo") throw new DomainException("Agendamentos exigem paciente e procedimento ativos.");
+                if (store == "Appointments" && entry["status"] != "Cancelado" && referenced["status"] is "Arquivado" or "Inativo") throw new DomainException("Agendamentos exigem paciente e procedimento ativos.");
             }
         }
         if (store == "Patients")
@@ -136,8 +151,3 @@ public static class Modules
         new("Settings", "Configurações", "configuração", [F("name","Nome da clínica",required:true),F("professional","Profissional",required:true),F("registration","Registro profissional"),F("address","Endereço"),F("phone","Telefone"),F("email","E-mail","email"),F("hours","Observações dos horários","textarea"),F("whatsappTemplate","Modelo de mensagem: {paciente}, {clinica}, {contexto}","textarea"),F("idleMinutes","Bloquear após inatividade (1 a 60 minutos)","number"),F("backupDays","Lembrar backup após (1 a 365 dias)","number"),F("privacy","Política de privacidade","textarea")])
     ];
 }
-
-
-
-
-

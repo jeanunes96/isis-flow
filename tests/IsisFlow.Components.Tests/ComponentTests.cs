@@ -61,6 +61,48 @@ public sealed class ComponentTests : TestContext
     }
 
     [Fact]
+    public async Task CancellingKeepsTheAppointmentInHistoryAndReleasesItsSlot()
+    {
+        var vault = JSInterop.SetupModule("./_content/IsisFlow.Infrastructure/account-bridge.js");
+        var commit = vault.SetupVoid("commit", _ => true);
+        commit.SetVoidResult();
+        var state = Services.GetRequiredService<ClinicState>();
+        var appointment = new ClinicEntry();
+        appointment["date"] = "2030-12-31T10:00";
+        appointment["duration"] = "30";
+        appointment["status"] = "Confirmado";
+        appointment["notes"] = "Observação fictícia";
+        state.Data["Appointments"] = [appointment];
+        var replacement = appointment.Copy();
+        replacement.Id = Guid.NewGuid().ToString();
+        Assert.Throws<DomainException>(() => state.Validate("Appointments", replacement));
+
+        await state.CancelAppointmentAsync(appointment.Id);
+        await state.CancelAppointmentAsync(appointment.Id);
+
+        var cancelled = Assert.Single(state.Rows("Appointments"));
+        Assert.Equal(appointment.Id, cancelled.Id);
+        Assert.Equal("Cancelado", cancelled["status"]);
+        Assert.Equal(appointment["notes"], cancelled["notes"]);
+        Assert.Single(commit.Invocations);
+        Assert.False(state.CanCancelAppointment(appointment.Id));
+        state.Validate("Appointments", replacement);
+    }
+
+    [Fact]
+    public async Task CompletedAppointmentCannotBeCancelled()
+    {
+        var state = Services.GetRequiredService<ClinicState>();
+        var appointment = new ClinicEntry();
+        appointment["status"] = "Concluído";
+        state.Data["Appointments"] = [appointment];
+
+        Assert.False(state.CanCancelAppointment(appointment.Id));
+        await Assert.ThrowsAsync<DomainException>(() => state.CancelAppointmentAsync(appointment.Id));
+        Assert.Equal("Concluído", appointment["status"]);
+    }
+
+    [Fact]
     public void PatientValidationRejectsDuplicateCpfAndFutureBirth()
     {
         var state = Services.GetRequiredService<ClinicState>();
