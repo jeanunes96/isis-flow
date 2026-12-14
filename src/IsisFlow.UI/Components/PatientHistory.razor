@@ -1,60 +1,106 @@
 @using System.Text.Json
 @inject ClinicState State
 @inject IJSRuntime JS
-<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true"><div class="section-heading"><h2>@Patient["name"]</h2><button @onclick="Closed">Fechar</button></div>
-<HelpGuide Context="history" ShowTour="false" /><p>@Patient["phone"] · @Patient["email"]</p>
-<div class="actions">@foreach(var tab in Tabs){<button class="@(tab.Store==selected ? "primary" : "")" @onclick="()=>selected=tab.Store">@tab.Label</button>}</div>
-@if (UseTemplate.HasDelegate && (selected is "SignedDocuments" or "AnamnesisResponses"))
-{
-    <section class="history-item">
-        <h3>@(selected == "SignedDocuments" ? "Gerar documento" : "Preencher anamnese")</h3>
-        @foreach (var template in State.Rows(selected == "SignedDocuments" ? "ConsentTemplates" : "AnamnesisTemplates")
-            .Where(row => row["status"] == "Aprovado").OrderBy(row => row["name"]))
+
+<div class="modal-backdrop clinical-history-backdrop">
+    <section class="modal clinical-history" role="dialog" aria-modal="true" aria-labelledby="patient-history-title">
+        <div class="clinical-modal-heading">
+            <div>
+                <h2 id="patient-history-title">@Patient["name"]</h2>
+                @if (Patient["phone"] != "" || Patient["email"] != "")
+                {
+                    <div class="clinical-history-contact">
+                        @if (Patient["phone"] != "") { <span>@Patient["phone"]</span> }
+                        @if (Patient["email"] != "") { <span>@Patient["email"]</span> }
+                    </div>
+                }
+            </div>
+            <button @onclick="Closed">Fechar</button>
+        </div>
+
+        <HelpGuide Context="history" ShowTour="false" />
+        <div class="actions clinical-history-tabs" role="group" aria-label="Seções do histórico">
+            @foreach (var tab in Tabs)
+            {
+                <button aria-pressed="@(tab.Store == selected ? "true" : "false")" @onclick="() => selected = tab.Store">@tab.Label</button>
+            }
+        </div>
+
+        @if (UseTemplate.HasDelegate && (selected is "SignedDocuments" or "AnamnesisResponses"))
         {
-            <button @onclick="() => UseTemplate.InvokeAsync(template)">@template["name"]</button>
+            <section class="history-item">
+                <h3>@(selected == "SignedDocuments" ? "Gerar documento" : "Preencher anamnese")</h3>
+                <div class="actions">
+                    @foreach (var template in State.Rows(selected == "SignedDocuments" ? "ConsentTemplates" : "AnamnesisTemplates")
+                        .Where(row => row["status"] == "Aprovado").OrderBy(row => row["name"]))
+                    {
+                        <button @onclick="() => UseTemplate.InvokeAsync(template)">@template["name"]</button>
+                    }
+                </div>
+                @if (!State.Rows(selected == "SignedDocuments" ? "ConsentTemplates" : "AnamnesisTemplates").Any(row => row["status"] == "Aprovado"))
+                {
+                    <p class="muted">Aprove um modelo na biblioteca de documentos para usá-lo aqui.</p>
+                }
+            </section>
         }
-        @if (!State.Rows(selected == "SignedDocuments" ? "ConsentTemplates" : "AnamnesisTemplates").Any(row => row["status"] == "Aprovado"))
+        @if (selected == "Evolution")
         {
-            <p class="muted">Aprove um modelo na biblioteca de documentos para usá-lo aqui.</p>
+            <PatientEvolution PatientId="@Patient.Id" />
         }
+        else if (selected == "Photos")
+        {
+            <PhotosPanel PatientId="@Patient.Id" />
+        }
+        else
+        {
+            @foreach (var row in State.Rows(selected).Where(r => r["patient"] == Patient.Id).OrderByDescending(r => r.CreatedAt))
+            {
+                <article class="history-item" @key="row.Id">
+                    <h3>@(row["name"] != "" ? row["name"] : ClinicClock.InSaoPaulo(row.CreatedAt).ToString("dd/MM/yyyy HH:mm"))</h3>
+                    @if (selected == "SignedDocuments")
+                    {
+                        @if (row["formatting"] == "simple-markup") { <FormattedDocument Text='@row["body"]' /> }
+                        else { <div class="clinical-record-text">@row["body"]</div> }
+                        <p class="muted">Hash @row["hash"]</p>
+                        <div class="actions"><button @onclick="() => Verify(row)">Verificar integridade</button><button @onclick="() => PrintDocument(row)">Exportar PDF</button></div>
+                    }
+                    else if (selected == "ClinicalRecords")
+                    {
+                        @foreach (var field in Modules.All.Single(m => m.Store == selected).Fields.Where(f => f.Key != "patient" && row[f.Key] != ""))
+                        {
+                            <p><strong>@field.Label</strong><br />@row[field.Key]</p>
+                        }
+                        <ClinicalAttachments Entry="row" ReadOnly="true" />
+                        @foreach (var revision in State.Rows("ClinicalRecordRevisions").Where(r => r["recordId"] == row.Id).OrderBy(r => r.CreatedAt))
+                        {
+                            <details class="clinical-disclosure"><summary>Versão anterior · @revision["reason"]</summary><p>@revision["evolution"]</p></details>
+                        }
+                    }
+                    else if (selected == "AnamnesisResponses")
+                    {
+                        <p class="clinical-record-text">@row["body"]</p>
+                    }
+                    else
+                    {
+                        @foreach (var field in Modules.All.Single(m => m.Store == selected).Fields.Where(f => f.Key != "patient" && row[f.Key] != ""))
+                        {
+                            <p><strong>@field.Label</strong> @row[field.Key]</p>
+                        }
+                    }
+                </article>
+            }
+            @if (!State.Rows(selected).Any(r => r["patient"] == Patient.Id))
+            {
+                <div class="clinical-empty">Nenhum registro neste histórico.</div>
+            }
+        }
+        <div class="clinical-history-footer">
+            <p class="clinical-feedback" role="status">@feedback</p>
+            <button @onclick="Export">Exportar dados do paciente</button>
+        </div>
     </section>
-}
-@if (selected == "Evolution")
-{
-    <PatientEvolution PatientId="@Patient.Id" />
-}
-else if (selected == "Photos")
-{
-    <PhotosPanel PatientId="@Patient.Id" />
-}
-else
-{
-@foreach(var row in State.Rows(selected).Where(r=>r["patient"]==Patient.Id).OrderByDescending(r=>r.CreatedAt))
-{
-    <article class="history-item"><strong>@(row["name"]!="" ? row["name"] : ClinicClock.InSaoPaulo(row.CreatedAt).ToString("dd/MM/yyyy HH:mm"))</strong>
-    @if(selected=="SignedDocuments")
-    {
-        @if (row["formatting"] == "simple-markup") { <FormattedDocument Text='@row["body"]' /> }
-        else { <div style="white-space:pre-wrap">@row["body"]</div> }
-        <p class="muted">Hash @row["hash"]</p><div class="actions"><button @onclick="()=>Verify(row)">Verificar integridade</button><button @onclick="()=>PrintDocument(row)">Exportar PDF</button></div>
-    }
-    else if(selected=="ClinicalRecords")
-    {
-        @foreach(var field in Modules.All.Single(m=>m.Store==selected).Fields.Where(f=>f.Key!="patient" && row[f.Key]!="")){<p><strong>@field.Label</strong><br/>@row[field.Key]</p>}
-        <ClinicalAttachments Entry="row" ReadOnly="true" />
-        @foreach(var revision in State.Rows("ClinicalRecordRevisions").Where(r=>r["recordId"]==row.Id).OrderBy(r=>r.CreatedAt)){<details><summary>Versão anterior · @revision["reason"]</summary><p>@revision["evolution"]</p></details>}
-    }
-    else if(selected=="AnamnesisResponses") {<p style="white-space:pre-wrap">@row["body"]</p>}
-    else
-    {
-        @foreach(var field in Modules.All.Single(m=>m.Store==selected).Fields.Where(f=>f.Key!="patient" && row[f.Key]!="")){<p><strong>@field.Label</strong> @row[field.Key]</p>}
-    }
-    </article>
-}
-@if(!State.Rows(selected).Any(r=>r["patient"]==Patient.Id)){<div class="empty">Nenhum registro neste histórico.</div>}
-}
-<p role="status">@feedback</p><button @onclick="Export">Exportar dados do paciente</button>
-</section></div>
+</div>
+
 @code {
     [Parameter, EditorRequired] public ClinicEntry Patient { get; set; }=default!;
     [Parameter] public EventCallback Closed { get; set; }
@@ -74,4 +120,3 @@ else
         ? JS.InvokeVoidAsync("isisPdf.download",document["pdf"],document["name"]).AsTask()
         : JS.InvokeVoidAsync("isisUi.printSignedDocument",document["name"],document["body"],document["signature"],document["professionalSignature"],document["hash"],document["date"]).AsTask();
 }
-

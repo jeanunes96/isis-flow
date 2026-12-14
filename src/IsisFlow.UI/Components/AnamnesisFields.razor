@@ -1,3 +1,4 @@
+<div class="anamnesis-answers">
 @foreach (var question in Questions)
 {
     @if (question.Type == "info")
@@ -25,6 +26,7 @@
         </fieldset>
     }
 }
+</div>
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<AnamnesisQuestion> Questions { get; set; } = [];
     [Parameter, EditorRequired] public Dictionary<string, string> Answers { get; set; } = new();

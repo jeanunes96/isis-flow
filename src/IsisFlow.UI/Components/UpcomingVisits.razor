@@ -1,0 +1,30 @@
+@inject ClinicState State
+<section class="visits" aria-labelledby="visits-heading">
+    <div class="visits-title">
+        <h2 id="visits-heading">Próximos atendimentos</h2>
+        <button class="view-schedule" @onclick="ShowAgenda">Ver agenda <span aria-hidden="true">→</span></button>
+    </div>
+    @if (Appointments.Count == 0)
+    {
+        <div class="free-agenda">
+            <DocumentIcon Name="spark" />
+            <div><h3>Sua agenda está livre por aqui</h3><p>Use Agendar atendimento para reservar um horário.</p></div>
+        </div>
+    }
+    @foreach (var visit in Appointments)
+    {
+        var start = DateTime.Parse(visit["date"]);
+        var day = start.Date == ClinicClock.Today ? "Hoje" : start.Date == ClinicClock.Today.AddDays(1) ? "Amanhã" : start.ToString("dd/MM/yyyy");
+        <button @key="visit" class="upcoming-item" @onclick="() => Open.InvokeAsync(visit)">
+            <time datetime="@start.ToString("s")"><strong>@start.ToString("HH:mm")</strong><small>@day</small></time>
+            <span class="visit-person"><strong>@State.Name("Patients", visit["patient"])</strong><small>@State.Name("Procedures", visit["procedure"])</small></span>
+            <span class="badge @WorkspacePresentation.Tone(visit["status"])">@visit["status"]</span>
+            <span class="visit-arrow" aria-hidden="true">›</span>
+        </button>
+    }
+</section>
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ClinicEntry> Appointments { get; set; } = [];
+    [Parameter] public EventCallback<ClinicEntry> Open { get; set; }
+    [Parameter] public EventCallback ShowAgenda { get; set; }
+}

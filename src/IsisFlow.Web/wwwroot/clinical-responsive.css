@@ -1,0 +1,422 @@
+.clinical-photos,
+.clinical-mapping,
+.clinical-attachments,
+.clinical-history,
+.patient-evolution {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.clinical-group + .clinical-group,
+.clinical-mapping-layout + .clinical-group {
+    border-top: 1px solid var(--line);
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+}
+
+.clinical-group h2,
+.clinical-mapping-stage h2,
+.clinical-history h3,
+.clinical-attachments h3 {
+    font-size: 1.0625rem;
+    margin: 0 0 .8rem;
+}
+
+.clinical-heading {
+    gap: .65rem;
+    margin-bottom: .8rem;
+}
+
+.clinical-heading h2 {
+    margin: 0;
+}
+
+.form-grid.clinical-fields,
+.clinical-file-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: .75rem;
+}
+
+.clinical-fields > *,
+.clinical-file-options > * {
+    min-width: 0;
+    margin: 0;
+}
+
+.clinical-fields > .wide {
+    grid-column: 1 / -1;
+}
+
+.clinical-file-options,
+.clinical-fields + .actions,
+.clinical-comparison-controls {
+    margin-top: .85rem;
+}
+
+.clinical-file-options > label {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: .45rem;
+    padding: .75rem;
+    border: 1px dashed var(--line);
+    border-radius: .75rem;
+    background: var(--background);
+    color: var(--ink);
+}
+
+.clinical-file-options input[type="file"],
+.clinical-attachments input[type="file"] {
+    min-width: 0;
+    max-width: 100%;
+    padding: .4rem;
+}
+
+.clinical-file-options input[type="file"]::file-selector-button,
+.clinical-attachments input[type="file"]::file-selector-button {
+    font: inherit;
+    color: var(--ink);
+    background: var(--blush);
+    border: 1px solid var(--line);
+    border-radius: .45rem;
+    padding: .45rem;
+    margin-inline-end: .4rem;
+}
+
+.clinical-disclosure {
+    min-width: 0;
+    margin-block: .8rem;
+    border: 1px solid var(--line);
+    border-radius: .75rem;
+    background: var(--background);
+}
+
+.clinical-disclosure > summary {
+    min-height: 44px;
+    padding: .7rem .8rem;
+    line-height: 1.45;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.clinical-disclosure > summary:focus-visible {
+    outline: 2px solid var(--rose);
+    outline-offset: 2px;
+    border-radius: .5rem;
+}
+
+.clinical-disclosure > :not(summary) {
+    margin: 0 .75rem .75rem;
+}
+
+.clinical-empty {
+    margin: .85rem 0 0;
+    padding: .8rem;
+    border: 1px dashed var(--line);
+    border-radius: .75rem;
+    color: var(--muted);
+    background: var(--background);
+    line-height: 1.55;
+}
+
+.clinical-feedback {
+    margin: .75rem 0 0;
+}
+
+.clinical-feedback:empty,
+.clinical-gallery:empty {
+    display: none;
+}
+
+.photo-grid.clinical-gallery {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: .75rem;
+    margin-top: .75rem;
+}
+
+.photo-grid.clinical-photo-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .55rem;
+    margin: .75rem 0;
+}
+
+.clinical-gallery figure,
+.clinical-photo-pair figure {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: .75rem;
+    background: var(--background);
+}
+
+.clinical-gallery img,
+.clinical-photo-pair img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    background: var(--paper);
+    border-radius: .7rem .7rem 0 0;
+}
+
+.clinical-gallery .photo-open {
+    display: block;
+    border-radius: .7rem .7rem 0 0;
+}
+
+.clinical-gallery figcaption,
+.clinical-photo-pair figcaption {
+    display: grid;
+    align-content: start;
+    gap: .45rem;
+    padding: .65rem;
+    line-height: 1.45;
+}
+
+.clinical-gallery figcaption p {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.clinical-gallery figcaption button {
+    justify-self: start;
+    text-align: start;
+}
+
+.clinical-gallery .photo-unavailable,
+.clinical-photo-pair .photo-unavailable {
+    flex: 1;
+    min-height: 0;
+    border: 0;
+    padding: .65rem;
+}
+
+.photo-comparison.clinical-photo-overlay {
+    max-width: 44rem;
+    background: var(--background);
+    border-radius: .75rem;
+    overflow: hidden;
+}
+
+.clinical-photo-overlay > img:first-child {
+    aspect-ratio: 4 / 3;
+    max-height: 28rem;
+    object-fit: contain;
+}
+
+.clinical-comparison-captions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .55rem;
+    max-width: 44rem;
+    margin-inline: auto;
+    font-size: .8125rem;
+}
+
+.clinical-comparison-captions > :last-child {
+    text-align: end;
+}
+
+.clinical-range {
+    margin: .7rem 0;
+}
+
+.clinical-range input[type="range"] {
+    accent-color: var(--rose);
+    margin: 0;
+    padding-inline: 0;
+    border: 0;
+    background: transparent;
+}
+
+.clinical-photo-modal .photo-zoom {
+    border: 1px solid var(--line);
+    border-radius: .75rem;
+    background: var(--background);
+    max-height: min(65vh, 65dvh);
+}
+
+.clinical-photo-modal .photo-zoom img {
+    display: block;
+}
+
+.clinical-mapping-layout {
+    display: grid;
+    align-items: start;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 1rem;
+}
+
+.clinical-mapping-stage {
+    min-width: 0;
+    padding: clamp(.65rem, 2vw, 1rem);
+    border: 1px solid var(--line);
+    border-radius: .9rem;
+    background: var(--background);
+}
+
+.clinical-mapping-stage .clinical-heading {
+    flex-wrap: wrap;
+}
+
+.clinical-mapping-stage #mapping-editor {
+    width: min(100%, 34rem);
+    height: auto;
+    margin: .7rem auto;
+    border: 0;
+    box-shadow: 0 0 0 1px var(--line);
+}
+
+.clinical-mapping-stage #mapping-editor[hidden] {
+    display: none;
+}
+
+.clinical-mapping-stage > .muted {
+    margin: .75rem 0;
+}
+
+.clinical-mapping-photos {
+    background: var(--paper);
+}
+
+.clinical-modal-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    gap: .65rem;
+    margin-bottom: 1rem;
+}
+
+.clinical-modal-heading > :first-child {
+    min-width: 0;
+}
+
+.clinical-modal-heading > button {
+    flex-shrink: 0;
+}
+
+.clinical-modal-heading h2 {
+    text-transform: none;
+    margin: 0;
+}
+
+.clinical-history .clinical-history-contact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .8rem;
+    margin-top: .35rem;
+    font-size: .875rem;
+    color: var(--muted);
+}
+
+.clinical-history .clinical-history-tabs {
+    gap: .35rem;
+    padding: .35rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--line);
+    border-radius: .8rem;
+    background: var(--background);
+}
+
+.clinical-history-tabs button {
+    flex: 1 1 auto;
+    padding-inline: .65rem;
+    font-size: .875rem;
+}
+
+.clinical-history-tabs button[aria-pressed="true"] {
+    color: var(--ink);
+    background: var(--blush);
+    border-color: var(--rose);
+    font-weight: 700;
+}
+
+.clinical-history .history-item,
+.clinical-visit {
+    margin: .75rem 0;
+    padding: clamp(.75rem, 2vw, 1rem);
+    border: 1px solid var(--line);
+    border-radius: .85rem;
+    background: var(--paper);
+}
+
+.clinical-record-text,
+.clinical-visit .evolution-notes {
+    white-space: pre-wrap;
+}
+
+.clinical-visit-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .4rem .8rem;
+    margin-bottom: .65rem;
+}
+
+.clinical-visit-heading h4,
+.clinical-visit-heading p {
+    margin: 0;
+}
+
+.clinical-visit-meta {
+    margin-left: auto;
+    text-align: end;
+}
+
+.clinical-visit-meta .badge {
+    white-space: normal;
+    color: var(--ink);
+}
+
+.clinical-visit > .clinical-photos {
+    margin: .8rem 0 0;
+    padding: .75rem;
+}
+
+.clinical-attachments {
+    padding: .8rem;
+    background: var(--background);
+}
+
+.clinical-attachment,
+.clinical-history-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: .55rem .85rem;
+    padding-block: .7rem;
+    border-top: 1px solid var(--line);
+}
+
+.clinical-attachment > div:first-child {
+    flex: 1 1 10rem;
+    min-width: 0;
+}
+
+.clinical-history-footer {
+    justify-content: flex-end;
+    margin-top: .85rem;
+}
+
+.clinical-history-footer .clinical-feedback {
+    flex: 1 1 12rem;
+    margin: 0;
+}
+
+@media (max-width: 540px) {
+    .modal-backdrop.clinical-history-backdrop {
+        padding: 0;
+    }
+
+    .modal.clinical-history {
+        width: 100%;
+        max-width: none;
+        min-height: 100%;
+        max-height: 100%;
+        border-radius: 0;
+    }
+}

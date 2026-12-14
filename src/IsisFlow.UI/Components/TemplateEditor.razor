@@ -10,7 +10,6 @@ else
         <div class="document-sidebar"><div class="document-sidebar-content">@Metadata
             <div class="template-review-note"><strong>Monte sua ficha</strong><p>Adicione perguntas, escolha o tipo de resposta e marque as obrigatórias. Use a prévia para experimentar o preenchimento.</p></div>
             </div>
-            @Actions
         </div>
         <div class="anamnesis-builder">
             <div class="section-heading"><h3>Perguntas do formulário <span class="count">@Questions.Count</span></h3><div class="actions"><button type="button" aria-pressed="@(preview.ToString().ToLowerInvariant())" @onclick="TogglePreview">@(preview ? "Voltar à edição" : "Prévia do formulário")</button><button type="button" @onclick="AddQuestion">+ Adicionar pergunta</button></div></div>
@@ -28,7 +27,7 @@ else
                     <article class="question-card" @key="question.Id">
                         <div class="question-summary">
                             <span class="question-number">@(index + 1)</span>
-                            <button class="question-title" @onclick="() => selectedId = selectedId == question.Id ? null : question.Id"><strong>@(question.Label == "" ? "Nova pergunta" : question.Label)</strong><small>@DocumentContent.QuestionTypes.GetValueOrDefault(question.Type, "Texto") @(question.Required && question.Type != "info" ? " · Obrigatória" : "")</small></button>
+                            <button class="question-title" aria-expanded="@((selectedId == question.Id).ToString().ToLowerInvariant())" @onclick="() => selectedId = selectedId == question.Id ? null : question.Id"><strong>@(question.Label == "" ? "Nova pergunta" : question.Label)</strong><small>@DocumentContent.QuestionTypes.GetValueOrDefault(question.Type, "Texto") @(question.Required && question.Type != "info" ? " · Obrigatória" : "")</small></button>
                             <div class="actions">
                                 <button aria-label="Subir pergunta" title="Subir pergunta" disabled="@(index == 0)" @onclick="() => MoveQuestion(question, -1)">↑</button>
                                 <button aria-label="Descer pergunta" title="Descer pergunta" disabled="@(index == Questions.Count - 1)" @onclick="() => MoveQuestion(question, 1)">↓</button>
@@ -52,6 +51,7 @@ else
             }
         </div>
     </div>
+    @Actions
 }
 
 @code {

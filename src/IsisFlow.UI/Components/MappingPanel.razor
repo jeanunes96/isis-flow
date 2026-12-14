@@ -2,36 +2,105 @@
 @inject IJSRuntime JS
 @using System.Text.Json
 
-<section class="panel">
-<div class="form-grid">
-    <label>Paciente<select aria-label="Paciente" @bind="patientId" @bind:after="ChangePatient" disabled="@prepared"><option value="">Selecionar</option>@foreach(var row in State.Rows("Patients")){<option value="@row.Id">@row["name"]</option>}</select></label>
-    <label>Atendimento<select @bind="appointmentId"><option value="">Planejamento independente</option>@foreach(var row in State.Rows("Appointments").Where(r => r["patient"] == patientId)){<option value="@row.Id">@row["date"]</option>}</select></label>
-    <label>Vista<select @bind="view" disabled="@prepared"><option>Frontal</option><option>Perfil esquerdo</option><option>Perfil direito</option></select></label>
-    <label>Fundo do mapa<select @bind="photoId" disabled="@prepared"><option value="">Ilustração facial</option>@foreach (var photo in State.Rows("Photos").Where(row => row["patient"] == patientId).OrderByDescending(row => row["date"])){<option value="@photo.Id">@photo["kind"] · @photo["date"]</option>}</select></label>
-    <label>Produto<input @bind="product" /></label>
-    <label>Lote<input @bind="lot" /></label>
-    <label>Observações do mapa<textarea @bind="notes"></textarea></label>
-</div>
-<div class="actions"><button @onclick="Prepare">Iniciar novo mapa</button><button @onclick="Undo" disabled="@(!prepared)">Desfazer</button><button @onclick="Redo" disabled="@(!prepared)">Refazer</button><button @onclick="CloseMap" disabled="@(!prepared)">Encerrar mapa</button></div>
-@if(prepared)
-{
-    <div class="form-grid">
-        <label>Ferramenta<select @bind="mode" @bind:after="Configure"><option value="point">Pontos</option><option value="draw">Desenho livre</option><option value="select">Selecionar marcação</option></select></label>
-        <label>Cor<input type="color" @bind="color" @bind:after="Configure" /></label>
-        <label>Unidades do ponto<input type="number" min="0" step="0.01" @bind="units" @bind:after="Configure" /></label>
-        <label>Observação da marcação<input @bind="pointNote" @bind:after="Configure" /></label>
+<section class="panel clinical-mapping">
+    <div class="clinical-mapping-layout">
+        <div class="clinical-mapping-controls">
+            <section class="clinical-group">
+                <h2>Configurar mapa facial</h2>
+                <div class="form-grid clinical-fields">
+                    <label>Paciente<select aria-label="Paciente" @bind="patientId" @bind:after="ChangePatient" disabled="@prepared">
+                        <option value="">Selecionar</option>
+                        @foreach (var row in State.Rows("Patients")) { <option value="@row.Id">@row["name"]</option> }
+                    </select></label>
+                    <label>Atendimento<select @bind="appointmentId">
+                        <option value="">Planejamento independente</option>
+                        @foreach (var row in State.Rows("Appointments").Where(r => r["patient"] == patientId)) { <option value="@row.Id">@row["date"]</option> }
+                    </select></label>
+                    <label>Vista<select @bind="view" disabled="@prepared"><option>Frontal</option><option>Perfil esquerdo</option><option>Perfil direito</option></select></label>
+                    <label>Fundo do mapa<select @bind="photoId" disabled="@prepared">
+                        <option value="">Ilustração facial</option>
+                        @foreach (var photo in State.Rows("Photos").Where(row => row["patient"] == patientId).OrderByDescending(row => row["date"])) { <option value="@photo.Id">@photo["kind"] · @photo["date"]</option> }
+                    </select></label>
+                    <label>Produto<input @bind="product" /></label>
+                    <label>Lote<input @bind="lot" /></label>
+                    <label class="wide">Observações do mapa<textarea @bind="notes"></textarea></label>
+                </div>
+                <div class="actions">
+                    <button class="@(!prepared ? "primary" : null)" @onclick="Prepare">Iniciar novo mapa</button>
+                    <button @onclick="CloseMap" disabled="@(!prepared)">Encerrar mapa</button>
+                </div>
+            </section>
+            @if (prepared)
+            {
+                <section class="clinical-group">
+                    <h2>Ferramentas de marcação</h2>
+                    <div class="form-grid clinical-fields">
+                        <label>Ferramenta<select @bind="mode" @bind:after="Configure"><option value="point">Pontos</option><option value="draw">Desenho livre</option><option value="select">Selecionar marcação</option></select></label>
+                        <label>Cor<input type="color" @bind="color" @bind:after="Configure" /></label>
+                        <label>Unidades do ponto<input type="number" min="0" step="0.01" @bind="units" @bind:after="Configure" /></label>
+                        <label>Observação da marcação<input @bind="pointNote" @bind:after="Configure" /></label>
+                    </div>
+                    <div class="actions"><button @onclick="ApplySelection">Aplicar à seleção</button><button @onclick="DeleteSelection">Excluir seleção</button></div>
+                </section>
+            }
+            <p class="error clinical-feedback" role="alert">@error</p>
+            <p class="clinical-feedback" role="status">@message</p>
+        </div>
+
+        <div class="clinical-mapping-stage">
+            <div class="section-heading clinical-heading">
+                <h2>Área de desenho</h2>
+                @if (prepared)
+                {
+                    <div class="actions"><button @onclick="Undo">Desfazer</button><button @onclick="Redo">Refazer</button></div>
+                }
+            </div>
+            <canvas id="mapping-editor" width="600" height="700" aria-label="Mapa facial com toque e Apple Pencil" hidden="@(!prepared)"></canvas>
+            @if (prepared)
+            {
+                <p class="muted">As unidades e posições são registradas pela profissional. Selecione uma marcação para corrigir suas unidades ou observações.</p>
+                <div class="actions"><button class="primary" @onclick="Save" disabled="@saving">Salvar mapa</button><button @onclick="ExportPng">Exportar PNG</button><button @onclick="ExportPdf">Imprimir / salvar PDF</button></div>
+            }
+            else
+            {
+                <p class="clinical-empty">Selecione o paciente e inicie um mapa para fazer marcações com o dedo ou Apple Pencil.</p>
+            }
+        </div>
     </div>
-    <div class="actions"><button @onclick="ApplySelection">Aplicar à seleção</button><button @onclick="DeleteSelection">Excluir seleção</button><button class="primary" @onclick="Save" disabled="@saving">Salvar mapa</button><button @onclick="ExportPng">Exportar PNG</button><button @onclick="ExportPdf">Imprimir / salvar PDF</button></div>
-}
-<p class="error" role="alert">@error</p><p role="status">@message</p>
-<canvas id="mapping-editor" width="600" height="700" aria-label="Mapa facial com toque e Apple Pencil"></canvas>
-<p>As unidades e posições são registradas pela profissional. Selecione uma marcação para corrigir suas unidades ou observações.</p>
-<h2>Mapas anteriores</h2>
-<div class="photo-grid">@foreach(var row in State.Rows("FacialMappings").Where(r => r["patient"] == patientId).OrderByDescending(r => r.CreatedAt)){<figure>@if(row["image"] != ""){<img src="@row["image"]" alt="@row["view"]"/>}else{<div class="photo-unavailable">Imagem do mapa disponível somente no aparelho de origem. Restaure os arquivos locais para vê-la aqui.</div>}<figcaption>@row["view"] · @row["total"] unidades · @row.CreatedAt.ToString("dd/MM/yyyy")<p>@row["product"] · @row["lot"]</p>@if(MissingPhoto(row["photo"])){<p class="muted">A foto usada como fundo não está neste aparelho. Restaure-a antes de abrir uma cópia.</p>}<button disabled="@MissingPhoto(row["photo"])" @onclick="() => Load(row)">Abrir cópia para novo registro</button></figcaption></figure>}</div>
+
+    <section class="clinical-group">
+        <h2>Mapas anteriores</h2>
+        <div class="photo-grid clinical-gallery">
+            @foreach (var row in State.Rows("FacialMappings").Where(r => r["patient"] == patientId).OrderByDescending(r => r.CreatedAt))
+            {
+                <figure @key="row.Id">
+                    @if (row["image"] != "")
+                    {
+                        <img loading="lazy" src="@row["image"]" alt="@row["view"]" />
+                    }
+                    else
+                    {
+                        <div class="photo-unavailable">Imagem do mapa disponível somente no aparelho de origem. Restaure os arquivos locais para vê-la aqui.</div>
+                    }
+                    <figcaption>
+                        <strong>@row["view"] · @row["total"] unidades · @row.CreatedAt.ToString("dd/MM/yyyy")</strong>
+                        <p>@row["product"] · @row["lot"]</p>
+                        @if (MissingPhoto(row["photo"]))
+                        {
+                            <p class="muted">A foto usada como fundo não está neste aparelho. Restaure-a antes de abrir uma cópia.</p>
+                        }
+                        <button disabled="@MissingPhoto(row["photo"])" @onclick="() => Load(row)">Abrir cópia para novo registro</button>
+                    </figcaption>
+                </figure>
+            }
+        </div>
+    </section>
 </section>
+
 @if (patientId != "")
 {
-    <details><summary>Fotografias do paciente</summary>
+    <details class="clinical-disclosure clinical-mapping-photos">
+        <summary>Fotografias do paciente</summary>
         <PhotosPanel @key="patientId" PatientId="@patientId" AppointmentId="@appointmentId" />
     </details>
 }

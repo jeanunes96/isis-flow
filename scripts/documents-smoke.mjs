@@ -15,7 +15,12 @@ page.on('pageerror', error => errors.push(error.message));
 page.on('request', request => { if (/^https?:/.test(request.url()) && !request.url().startsWith(url)) external.push(request.url()); });
 const button = name => page.getByRole('button', { name, exact: true });
 const dialog = () => page.getByRole('dialog');
-const nav = name => page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
+const nav = async name => {
+  const menu = page.getByRole('navigation');
+  const target = menu.getByRole('button', { name, exact: true });
+  if (!await target.isVisible() && await menu.locator('.more-nav').isVisible()) await menu.locator('.more-nav').click();
+  await target.click();
+};
 await mkdir('TestResults/browser', { recursive: true });
 const screenshot = name => page.screenshot({ path: `TestResults/browser/documents-${engineName}-${name}.png` });
 try {

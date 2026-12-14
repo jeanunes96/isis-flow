@@ -1,0 +1,223 @@
+.agenda-panel {
+    container-type: inline-size;
+    min-inline-size: 0;
+    overflow: visible;
+}
+
+.agenda-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin-bottom: 12px;
+}
+
+.agenda-heading h2 {
+    min-inline-size: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.agenda-navigation {
+    display: flex;
+    gap: 4px;
+}
+
+.agenda-navigation button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+}
+
+.agenda-navigation .period-arrow {
+    padding: 0;
+    font-size: 1.5rem;
+    line-height: 1;
+}
+
+.agenda-controls.records-toolbar,
+.agenda-filters.records-toolbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 8px 12px;
+    padding: 10px 12px;
+}
+
+.agenda-controls.records-toolbar {
+    background: var(--blush);
+}
+
+.agenda-filters.records-toolbar {
+    margin-top: 8px;
+}
+
+.records-toolbar label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+.records-toolbar input,
+.records-toolbar select {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    font-size: 1rem;
+}
+
+.clear-filters {
+    justify-self: start;
+    align-self: end;
+    grid-column: 1 / -1;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+}
+
+.calendar-scroll-hint {
+    margin: 0 0 6px;
+    color: var(--muted);
+    font-size: .8125rem;
+}
+
+.calendar {
+    min-inline-size: 0;
+    margin-top: 0;
+    scrollbar-color: var(--muted) var(--background);
+}
+
+.calendar.week,
+.calendar.month {
+    grid-template-columns: repeat(7, minmax(118px, 1fr));
+    padding: 4px 4px 10px;
+    overflow-x: auto;
+}
+
+.calendar:focus-visible {
+    outline: 3px solid var(--brand-focus, var(--rose));
+    outline-offset: 2px;
+    border-radius: 8px;
+}
+
+.calendar.day,
+.calendar.list {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.calendar-day {
+    min-inline-size: 0;
+}
+
+.calendar-day h3 {
+    flex-wrap: wrap;
+    color: var(--ink);
+    white-space: normal;
+}
+
+.calendar-day h3 span {
+    color: var(--ink);
+    background: var(--blush);
+    border-radius: 999px;
+    padding: 3px 8px;
+}
+
+.calendar-appointment {
+    min-block-size: 44px;
+    color: var(--ink);
+}
+
+.calendar-appointment:last-child {
+    margin-bottom: 0;
+}
+
+.calendar-appointment time {
+    font-variant-numeric: tabular-nums;
+}
+
+.calendar-appointment .appointment-status {
+    color: var(--ink);
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.calendar-appointment small {
+    display: block;
+    color: var(--muted);
+    font-size: .75rem;
+}
+
+@container (min-width: 36rem) {
+    .agenda-controls.records-toolbar {
+        grid-template-columns: repeat(2, minmax(0, 13rem));
+    }
+
+    .agenda-filters.records-toolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    }
+
+    .clear-filters {
+        grid-column: auto;
+    }
+
+    .day .calendar-appointment,
+    .list .calendar-appointment {
+        display: grid;
+        grid-template-areas: "time patient status" ". procedure .";
+        grid-template-columns: 4rem minmax(0, 1fr) minmax(6rem, auto);
+        gap: 2px 12px;
+        align-items: baseline;
+    }
+
+    .day .calendar-appointment time,
+    .list .calendar-appointment time {
+        grid-area: time;
+        margin: 0;
+    }
+
+    .day .calendar-appointment strong,
+    .list .calendar-appointment strong {
+        grid-area: patient;
+        margin: 0;
+    }
+
+    .day .calendar-appointment .appointment-status,
+    .list .calendar-appointment .appointment-status {
+        grid-area: status;
+        margin: 0;
+    }
+
+    .day .calendar-appointment small,
+    .list .calendar-appointment small {
+        grid-area: procedure;
+    }
+}
+
+@container (min-width: 56rem) {
+    .calendar-scroll-hint {
+        display: none;
+    }
+}
+.filter-drawer summary {
+    cursor: pointer;
+    padding: 13px 2px;
+    min-height: 44px;
+    font-size: .875rem;
+    font-weight: 600;
+    color: var(--rose);
+    overflow-wrap: anywhere;
+}
+.filter-drawer summary:focus-visible {
+    outline: 3px solid var(--brand-focus, var(--rose));
+}
+.filter-drawer summary span { color: var(--muted); }
+.agenda-panel .results-count { margin: 0 0 10px; }
+@container (max-width: 36rem) {
+    .agenda-controls.records-toolbar {
+        grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+        padding: 8px;
+        gap: 6px;
+    }
+    .agenda-controls input, .agenda-controls select { padding-inline: 4px; }
+    .agenda-filters.records-toolbar { grid-template-columns: minmax(0,1fr); }
+    .agenda-heading h2 { font-size: 1rem; }
+    .agenda-heading { gap: 4px; margin-bottom: 6px; }
+    .agenda-navigation { margin-inline-start: auto; }
+}

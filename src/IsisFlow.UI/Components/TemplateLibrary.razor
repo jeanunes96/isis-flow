@@ -5,22 +5,22 @@
     </div>
     <div class="library-intro"><div><h2>Modelos da sua clínica</h2><p>@(Anamnesis ? "Crie fichas com as perguntas que fazem parte do seu atendimento." : "Prepare uma vez. Personalize para cada paciente quando precisar.")</p></div><details><summary>Como funciona?</summary><p>Escolha um modelo ou comece em branco. Adapte o conteúdo e salve. Após revisar e aprovar, use Preencher para selecionar a paciente e colher as assinaturas.</p></details></div>
     <div class="template-library-toolbar">
-        <label>Filtrar por tipo<select @bind="libraryCategory"><option value="">Todos os tipos</option>@foreach (var category in Categories){<option>@category</option>}</select></label>
         <div class="actions">
             <button class="catalog-action" aria-label="Modelos prontos" @onclick="OpenCatalog"><DocumentIcon Name="spark" />Modelos prontos</button>
             <button class="primary" aria-label="@(Anamnesis ? "Novo template de anamnese" : "Novo template digital")" @onclick="New"><DocumentIcon Name="plus" />@(Anamnesis ? "Nova anamnese" : "Criar modelo")</button>
         </div>
     </div>
-    <div class="template-search-row">
-        <label class="template-search"><span class="sr-only">Buscar modelo</span><input type="search" placeholder="Buscar pelo nome ou descrição…" @bind="query" @bind:event="oninput" /></label>
-        <label><span class="sr-only">Situação</span><select @bind="status"><option value="">Modelos atuais</option><option>Aprovado</option><option>Aguardando revisão</option><option>Versão anterior</option></select></label>
-        <span class="muted">@Rows.Count modelo(s)</span>
+    <div class="template-search-row" role="search" aria-label="Filtrar modelos">
+        <label class="template-search">Buscar modelo<input type="search" placeholder="Nome ou descrição" @bind="query" @bind:event="oninput" /></label>
+        <label>Filtrar por tipo<select @bind="libraryCategory"><option value="">Todos os tipos</option>@foreach (var category in Categories){<option>@category</option>}</select></label>
+        <label>Situação<select @bind="status"><option value="">Modelos atuais</option><option>Aprovado</option><option>Aguardando revisão</option><option>Versão anterior</option></select></label>
     </div>
+    <p class="template-result-count muted" role="status">@(Rows.Count == 1 ? "1 modelo" : $"{Rows.Count} modelos")</p>
     @if (Rows.Count == 0)
     {
         @if(Entries.Count == 0)
         {
-            <div class="template-welcome"><span class="welcome-document-icon"><DocumentIcon Name="edit" /></span><h3>Seu próximo documento começa aqui</h3><p>Escolha um modelo pronto e deixe com a sua cara.<br />Ou crie um novo, do seu jeito.</p><div class="template-start-options"><button @onclick="OpenCatalog"><DocumentIcon Name="spark" /><strong>Escolher um modelo pronto</strong><span>Explore a biblioteca e personalize o conteúdo.</span><b>Ver modelos →</b></button><button @onclick="New"><DocumentIcon Name="plus" /><strong>Criar em branco</strong><span>Comece um documento ou formulário do zero.</span><b>Começar →</b></button></div></div>
+            <div class="template-welcome"><span class="welcome-document-icon"><DocumentIcon Name="edit" /></span><h3>Nenhum modelo cadastrado</h3><p>Escolha um modelo pronto para personalizar ou crie um modelo em branco.</p></div>
         }
         else
         { <div class="template-empty"><DocumentIcon Name="search" /><h3>Nenhum resultado com estes filtros</h3><p>Tente outro nome ou veja todos os seus modelos.</p><button @onclick="ClearFilters">Limpar filtros</button></div> }

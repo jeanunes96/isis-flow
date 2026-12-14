@@ -131,7 +131,9 @@ try {
     await select('Adicionar do catálogo', 'Procedimento Fictício'); await button('Adicionar procedimento').click();
     await fill('Quantidade', '2'); await fill('Desconto no orçamento', '30'); await fill('Parcelas', '3');
     await dialog().getByLabel('Título').click();
-    await dialog().getByText(/Total/).filter({ hasText: /370,00/ }).waitFor();
+    const total = dialog().locator('.quote-summary dt').filter({ hasText: /^Total$/ }).locator('+ dd');
+    await total.filter({hasText:/370,00/}).waitFor();
+    assert.match(await total.innerText(), /370,00/);
     const quoteDownload = page.waitForEvent('download');
     await dialog().getByRole('button', { name: 'Imprimir / salvar PDF', exact: true }).click();
     assert.equal((await quoteDownload).suggestedFilename(), 'isis-flow-orcamento.pdf');
@@ -226,7 +228,7 @@ try {
     await page.getByRole('button', { name: 'Ver sobreposição' }).waitFor();
     await nav('Mapa facial');
     await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente Clínica Fictícia' });
-    await page.locator('details').filter({ has: page.getByText('Fotografias do paciente', { exact: true }) }).locator('summary').click();
+    await page.getByText('Fotografias do paciente', { exact: true }).click();
     await page.getByRole('heading', { name: 'Histórico de fotografias' }).waitFor();
     await page.getByLabel('Fundo do mapa').selectOption({ index: 1 });
     await button('Iniciar novo mapa').click();
