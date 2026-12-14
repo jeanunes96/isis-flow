@@ -4,8 +4,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Deterministic>true</Deterministic>
     <AnalysisLevel>latest</AnalysisLevel>
-    <Version>0.7.0</Version>
-    <ReleaseDate>2026-12-10</ReleaseDate>
+    <Version>0.8.0</Version>
+    <ReleaseDate>2026-12-14</ReleaseDate>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="ReleaseDate" Value="$(ReleaseDate)" />

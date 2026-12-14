@@ -1,29 +1,77 @@
 @inject ClinicState State
+
 <section class="patient-evolution">
     <h3>Evolução por atendimento</h3>
-    <p class="muted">Compare as fotografias do mesmo atendimento e acompanhe os retornos em ordem de data.</p>
     @foreach (var appointment in Appointments)
     {
         var photos = PhotoEvolution.ForAppointment(State.Rows("Photos"), PatientId, appointment.Id).ToArray();
         var pair = PhotoEvolution.Pair(photos);
-        <article class="evolution-visit" @key="appointment.Id">
-            <div class="section-heading"><div><h4>@DateLabel(appointment["date"])</h4><p>@State.Name("Procedures", appointment["procedure"]) <span class="badge">@appointment["status"]</span></p></div><span>@photos.Length fotografia(s)</span></div>
+        <article class="evolution-visit clinical-visit" @key="appointment.Id">
+            <div class="clinical-visit-heading">
+                <div>
+                    <h4>@DateLabel(appointment["date"])</h4>
+                    <p>@State.Name("Procedures", appointment["procedure"])</p>
+                </div>
+                <div class="clinical-visit-meta">
+                    <span class="badge">@appointment["status"]</span>
+                    <small>@photos.Length fotografia(s)</small>
+                </div>
+            </div>
             @foreach (var record in State.Rows("ClinicalRecords").Where(row => row["patient"] == PatientId && row["appointment"] == appointment.Id))
             {
-                <details><summary>Registro do atendimento · @record["status"]</summary><p class="evolution-notes">@record["evolution"]</p></details>
+                <details class="clinical-disclosure">
+                    <summary>Registro do atendimento · @record["status"]</summary>
+                    <p class="evolution-notes">@record["evolution"]</p>
+                </details>
             }
             @if (pair.Before is not null && pair.After is not null)
             {
-                <div class="evolution-pair"><figure>@if(pair.Before["image"] != ""){<img loading="lazy" src="@pair.Before["image"]" alt="Antes do atendimento" />}else{<div class="photo-unavailable">Fotografia disponível somente no aparelho de origem.</div>}<figcaption>Antes · @DateLabel(pair.Before["date"])</figcaption></figure><figure>@if(pair.After["image"] != ""){<img loading="lazy" src="@pair.After["image"]" alt="Depois do atendimento" />}else{<div class="photo-unavailable">Fotografia disponível somente no aparelho de origem.</div>}<figcaption>@pair.After["kind"] · @DateLabel(pair.After["date"])</figcaption></figure></div>
+                <div class="evolution-pair photo-grid clinical-photo-pair">
+                    <figure>
+                        @if (pair.Before["image"] != "")
+                        {
+                            <img loading="lazy" src="@pair.Before["image"]" alt="Antes do atendimento" />
+                        }
+                        else
+                        {
+                            <div class="photo-unavailable">Fotografia disponível somente no aparelho de origem.</div>
+                        }
+                        <figcaption>Antes · @DateLabel(pair.Before["date"])</figcaption>
+                    </figure>
+                    <figure>
+                        @if (pair.After["image"] != "")
+                        {
+                            <img loading="lazy" src="@pair.After["image"]" alt="Depois do atendimento" />
+                        }
+                        else
+                        {
+                            <div class="photo-unavailable">Fotografia disponível somente no aparelho de origem.</div>
+                        }
+                        <figcaption>@pair.After["kind"] · @DateLabel(pair.After["date"])</figcaption>
+                    </figure>
+                </div>
             }
-            else { <p class="muted">@(photos.Length == 0 ? "Nenhuma fotografia neste atendimento." : "Adicione uma fotografia de antes e outra de depois ou retorno para comparar.")</p> }
-            <button @onclick="() => selected = selected == appointment.Id ? null : appointment.Id">@(selected == appointment.Id ? "Fechar fotografias" : "Abrir fotografias deste atendimento")</button>
+            else
+            {
+                <p class="muted">@(photos.Length == 0 ? "Nenhuma fotografia neste atendimento." : "Adicione uma fotografia de antes e outra de depois ou retorno para comparar.")</p>
+            }
+            <button aria-expanded="@(selected == appointment.Id ? "true" : "false")" @onclick="() => selected = selected == appointment.Id ? null : appointment.Id">
+                @(selected == appointment.Id ? "Fechar fotografias" : "Abrir fotografias deste atendimento")
+            </button>
             @if (selected == appointment.Id) { <PhotosPanel @key="appointment.Id" PatientId="@PatientId" AppointmentId="@appointment.Id" /> }
         </article>
     }
-    @if (!Appointments.Any()) { <div class="empty">Nenhum atendimento registrado. Cadastre o agendamento para organizar a evolução.</div> }
-    <details><summary>Fotografias sem atendimento vinculado (@UnlinkedCount)</summary><p class="muted">Registros antigos são preservados. Selecione o atendimento no campo abaixo para consultar ou adicionar fotografias vinculadas.</p><PhotosPanel PatientId="@PatientId" /></details>
+    @if (!Appointments.Any())
+    {
+        <div class="clinical-empty">Nenhum atendimento registrado. Cadastre o agendamento para organizar a evolução.</div>
+    }
+    <details class="clinical-disclosure">
+        <summary>Fotografias sem atendimento vinculado (@UnlinkedCount)</summary>
+        <p class="muted">Selecione o atendimento no campo abaixo para consultar ou adicionar fotografias vinculadas.</p>
+        <PhotosPanel PatientId="@PatientId" />
+    </details>
 </section>
+
 @code {
     [Parameter, EditorRequired] public string PatientId { get; set; } = "";
     private string? selected;

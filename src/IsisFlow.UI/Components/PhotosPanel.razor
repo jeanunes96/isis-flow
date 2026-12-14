@@ -1,58 +1,134 @@
 @inject ClinicState State
 @inject IJSRuntime JS
 
-<section class="panel">
-<div class="form-grid">
-    @if (PatientId == "")
+<section class="panel clinical-photos">
+    <section class="clinical-group">
+        <h2>Adicionar fotografia</h2>
+        <div class="form-grid clinical-fields">
+            @if (PatientId == "")
+            {
+                <label>Paciente<select aria-label="Paciente" @bind="patientId" @bind:after="ResetComparison">
+                    <option value="">Selecionar paciente</option>
+                    @foreach (var patient in State.Rows("Patients")) { <option value="@patient.Id">@patient["name"]</option> }
+                </select></label>
+            }
+            @if (AppointmentId == "")
+            {
+                <label>Atendimento<select @bind="appointmentId" @bind:after="SelectPair">
+                    <option value="">Sem vínculo com agendamento</option>
+                    @foreach (var appointment in State.Rows("Appointments").Where(a => a["patient"] == patientId).OrderByDescending(a => a["date"]))
+                    {
+                        <option value="@appointment.Id">@AppointmentLabel(appointment)</option>
+                    }
+                </select></label>
+            }
+            <label>Classificação<select @bind="kind"><option>Antes</option><option>Depois</option><option>Retorno</option></select></label>
+            <label>Data da fotografia<LocalDate @bind-Value="photoDate" /></label>
+            <label class="wide">Observações<textarea @bind="notes"></textarea></label>
+        </div>
+        <details class="clinical-disclosure">
+            <summary>Qualidade e dimensões</summary>
+            <div class="form-grid clinical-fields">
+                <label>Qualidade da imagem<select @bind="quality" @bind:culture="CultureInfo.InvariantCulture"><option value="0.95">Alta</option><option value="0.85">Equilibrada</option><option value="0.65">Menor arquivo</option></select></label>
+                <label>Maior dimensão<select @bind="maximumDimension"><option value="2400">2400 pixels</option><option value="1800">1800 pixels</option><option value="1200">1200 pixels</option></select></label>
+            </div>
+        </details>
+        <div class="clinical-file-options">
+            <label>Importar da galeria (JPEG ou PNG, até 12 MB)<InputFile OnChange="Import" accept="image/jpeg,image/png" disabled="@busy" /></label>
+            <label>Capturar com a câmera<InputFile OnChange="Import" accept="image/jpeg,image/png" capture="environment" disabled="@busy" /></label>
+        </div>
+        <p role="alert" class="error clinical-feedback">@error</p>
+        <p role="status" class="clinical-feedback">@message</p>
+    </section>
+
+    @if (Photos.Any())
     {
-        <label>Paciente<select aria-label="Paciente" @bind="patientId" @bind:after="ResetComparison"><option value="">Selecionar paciente</option>@foreach(var patient in State.Rows("Patients")){<option value="@patient.Id">@patient["name"]</option>}</select></label>
+        <section class="clinical-group">
+            <div class="section-heading clinical-heading">
+                <h2>Comparar evolução</h2>
+                <button @onclick="SelectPair">Montar antes e depois</button>
+            </div>
+            <div class="form-grid clinical-fields">
+                <label>Primeira fotografia<select @bind="beforeId">
+                    <option value="">Selecionar</option>
+                    @foreach (var photo in Photos) { <option value="@photo.Id">@Caption(photo)</option> }
+                </select></label>
+                <label>Segunda fotografia<select @bind="afterId">
+                    <option value="">Selecionar</option>
+                    @foreach (var photo in Photos) { <option value="@photo.Id">@Caption(photo)</option> }
+                </select></label>
+            </div>
+            @if (Before is not null && After is not null && Before["image"] != "" && After["image"] != "")
+            {
+                <div class="actions clinical-comparison-controls">
+                    <button @onclick="() => slider = !slider">@(slider ? "Ver lado a lado" : "Ver sobreposição")</button>
+                </div>
+                @if (slider)
+                {
+                    <div class="photo-comparison clinical-photo-overlay">
+                        <img src="@After["image"]" alt="Segunda fotografia" />
+                        <img class="photo-overlay" src="@Before["image"]" alt="Primeira fotografia" style="clip-path: inset(0 @(100 - split)% 0 0)" />
+                    </div>
+                    <div class="clinical-comparison-captions"><span>@Caption(Before)</span><span>@Caption(After)</span></div>
+                    <label class="clinical-range">Divisão da comparação<input type="range" min="0" max="100" @bind="split" @bind:event="oninput" /></label>
+                }
+                else
+                {
+                    <div class="photo-grid clinical-photo-pair">
+                        <figure><img src="@Before["image"]" alt="Primeira fotografia" /><figcaption>@Caption(Before)</figcaption></figure>
+                        <figure><img src="@After["image"]" alt="Segunda fotografia" /><figcaption>@Caption(After)</figcaption></figure>
+                    </div>
+                }
+            }
+            else if (Before is not null && After is not null)
+            {
+                <p class="clinical-empty">Para comparar, abra o aparelho que contém as duas fotografias ou restaure uma cópia dos arquivos locais.</p>
+            }
+        </section>
+        <section class="clinical-group">
+            <h2>Histórico de fotografias</h2>
+            <div class="photo-grid clinical-gallery">
+                @foreach (var photo in Photos)
+                {
+                    <figure @key="photo.Id">
+                        @if (photo["image"] != "")
+                        {
+                            <button class="photo-open" @onclick="() => { zoomed = photo; zoom = 1; }">
+                                <img loading="lazy" src="@photo["image"]" alt="@Caption(photo)" />
+                            </button>
+                        }
+                        else
+                        {
+                            <div class="photo-unavailable" role="status">Fotografia disponível somente no aparelho de origem. Restaure o backup dos arquivos locais para vê-la aqui.</div>
+                        }
+                        <figcaption>
+                            <strong>@Caption(photo)</strong>
+                            @if (photo["notes"] != "") { <p>@photo["notes"]</p> }
+                            <button class="subtle" disabled="@busy" @onclick="() => Delete(photo)">Excluir fotografia</button>
+                        </figcaption>
+                    </figure>
+                }
+            </div>
+        </section>
     }
-    @if (AppointmentId == "")
+    else
     {
-        <label>Atendimento<select @bind="appointmentId" @bind:after="SelectPair"><option value="">Sem vínculo com agendamento</option>@foreach(var appointment in State.Rows("Appointments").Where(a => a["patient"] == patientId).OrderByDescending(a => a["date"])){<option value="@appointment.Id">@AppointmentLabel(appointment)</option>}</select></label>
+        <p class="clinical-empty">@(patientId == "" ? "Selecione um paciente e importe a primeira fotografia para acompanhar sua evolução." : "Importe a primeira fotografia para acompanhar a evolução do paciente.")</p>
     }
-    <label>Classificação<select @bind="kind"><option>Antes</option><option>Depois</option><option>Retorno</option></select></label>
-    <label>Data da fotografia<input type="date" @bind:event="onisischange" @bind="photoDate" /></label>
-    <label>Qualidade da imagem<select @bind="quality" @bind:culture="CultureInfo.InvariantCulture"><option value="0.95">Alta</option><option value="0.85">Equilibrada</option><option value="0.65">Menor arquivo</option></select></label>
-    <label>Maior dimensão<select @bind="maximumDimension"><option value="2400">2400 pixels</option><option value="1800">1800 pixels</option><option value="1200">1200 pixels</option></select></label>
-    <label class="wide">Observações<textarea @bind="notes"></textarea></label>
-    <label>Importar da galeria (JPEG ou PNG, até 12 MB)<InputFile OnChange="Import" accept="image/jpeg,image/png" disabled="@busy" /></label>
-    <label>Capturar com a câmera<InputFile OnChange="Import" accept="image/jpeg,image/png" capture="environment" disabled="@busy" /></label>
-</div>
-<p role="alert" class="error">@error</p><p role="status">@message</p>
-@if (Photos.Any())
-{
-    <h2>Comparar evolução</h2>
-    <button @onclick="SelectPair">Montar antes e depois</button>
-    <div class="form-grid">
-        <label>Primeira fotografia<select @bind="beforeId"><option value="">Selecionar</option>@foreach(var photo in Photos){<option value="@photo.Id">@Caption(photo)</option>}</select></label>
-        <label>Segunda fotografia<select @bind="afterId"><option value="">Selecionar</option>@foreach(var photo in Photos){<option value="@photo.Id">@Caption(photo)</option>}</select></label>
-    </div>
-    @if (Before is not null && After is not null && Before["image"] != "" && After["image"] != "")
-    {
-        <div class="actions"><button @onclick="() => slider = !slider">@(slider ? "Ver lado a lado" : "Ver sobreposição")</button></div>
-        @if(slider)
-        {
-            <div class="photo-comparison"><img src="@After["image"]" alt="Segunda fotografia" /><img class="photo-overlay" src="@Before["image"]" alt="Primeira fotografia" style="clip-path: inset(0 @(100 - split)% 0 0)" /></div>
-            <label>Divisão da comparação<input type="range" min="0" max="100" @bind="split" @bind:event="oninput" /></label>
-        }
-        else
-        {
-            <div class="photo-grid"><figure><img src="@Before["image"]" alt="Primeira fotografia"/><figcaption>@Caption(Before)</figcaption></figure><figure><img src="@After["image"]" alt="Segunda fotografia"/><figcaption>@Caption(After)</figcaption></figure></div>
-        }
-    }
-    else if (Before is not null && After is not null)
-    {
-        <p class="notice">Para comparar, abra o aparelho que contém as duas fotografias ou restaure uma cópia dos arquivos locais.</p>
-    }
-    <h2>Histórico de fotografias</h2>
-    <div class="photo-grid">@foreach(var photo in Photos){<figure>@if(photo["image"] != ""){<button class="photo-open" @onclick="() => { zoomed = photo; zoom = 1; }"><img src="@photo["image"]" alt="@Caption(photo)" /></button>}else{<div class="photo-unavailable" role="status">Fotografia disponível somente no aparelho de origem. Restaure o backup dos arquivos locais para vê-la aqui.</div>}<figcaption>@Caption(photo)<p>@photo["notes"]</p><button class="subtle" disabled="@busy" @onclick="() => Delete(photo)">Excluir fotografia</button></figcaption></figure>}</div>
-}
-else { <p class="muted">Selecione um paciente e importe a primeira fotografia para acompanhar sua evolução.</p> }
 </section>
-@if(zoomed is not null)
+
+@if (zoomed is not null)
 {
-    <div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-label="Fotografia ampliada"><div class="section-heading"><h2>@Caption(zoomed)</h2><button @onclick="() => zoomed = null">Fechar</button></div><label>Ampliação<input type="range" min="1" max="4" step="0.1" @bind="zoom" @bind:event="oninput" /></label><div class="photo-zoom"><img src="@zoomed["image"]" style="width: @((zoom * 100).ToString(CultureInfo.InvariantCulture))%; max-width: none" alt="Fotografia ampliada" /></div></section></div>
+    <div class="modal-backdrop">
+        <section class="modal clinical-photo-modal" role="dialog" aria-modal="true" aria-label="Fotografia ampliada">
+            <div class="section-heading clinical-modal-heading">
+                <h2>@Caption(zoomed)</h2>
+                <button @onclick="() => zoomed = null">Fechar</button>
+            </div>
+            <label class="clinical-range">Ampliação<input type="range" min="1" max="4" step="0.1" @bind="zoom" @bind:event="oninput" /></label>
+            <div class="photo-zoom"><img src="@zoomed["image"]" style="width: @((zoom * 100).ToString(CultureInfo.InvariantCulture))%; max-width: none" alt="Fotografia ampliada" /></div>
+        </section>
+    </div>
 }
 
 @code {
@@ -135,4 +211,3 @@ else { <p class="muted">Selecione um paciente e importe a primeira fotografia pa
         finally { busy = false; }
     }
 }
-

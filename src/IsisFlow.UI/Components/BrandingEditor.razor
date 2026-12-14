@@ -12,7 +12,7 @@
             </div></fieldset>
             <div class="brand-color-mode">
                 <label for="brand-accent">Cor dos botões<input id="brand-accent" type="color" value="@Branding.Accent(Entry)" @onchange="ChangeAccent" /><small>Texto branco com contraste legível.</small></label>
-                <label for="brand-mode">Aparência<select id="brand-mode" value="@Branding.Mode(Entry)" @onchange="ChangeMode"><option value="system">Automática (acompanhar aparelho)</option><option value="light">Clara</option><option value="dark">Escura</option></select><small>Automática respeita a preferência do aparelho.</small></label>
+                <label for="brand-mode">Aparência<select id="brand-mode" value="@Branding.Mode(Entry)" @onchange="ChangeMode"><option value="system">Automática</option><option value="light">Clara</option><option value="dark">Escura</option></select><small>Automática respeita a preferência do aparelho.</small></label>
             </div>
             <div class="brand-logo-field"><label for="brand-logo">Logo da clínica<InputFile id="brand-logo" OnChange='args => ReadLogo(args, "logo")' accept="image/png,image/jpeg" disabled="@readingLogo" /></label><small>PNG com transparência ou JPEG, até 2 MB. A imagem será ajustada sem distorcer.</small>
                 @if (Entry["logo"] != "") { <div class="brand-logo-actions"><span>Logo principal selecionada</span><button type="button" @onclick='() => Entry["logo"] = ""'>Remover logo principal</button></div> }

@@ -1,0 +1,16 @@
+<span class="local-date">
+    <input type="date" lang="pt-BR" value="@Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onisischange="SetDate" required />
+    <span aria-hidden="true" data-date="@Value.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18" />
+        </svg>
+    </span>
+</span>
+
+@code {
+    [Parameter] public DateTime Value { get; set; }
+    [Parameter] public EventCallback<DateTime> ValueChanged { get; set; }
+    private Task SetDate(ChangeEventArgs args) =>
+        DateTime.TryParseExact(args.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var date) ? ValueChanged.InvokeAsync(date) : Task.CompletedTask;
+}

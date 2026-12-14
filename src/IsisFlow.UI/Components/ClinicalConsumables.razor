@@ -1,12 +1,43 @@
 @using System.Text.Json
 @inject ClinicState State
-<section class="panel"><h3>Consumo de produtos por lote</h3><p class="muted">A saída de estoque é registrada junto à finalização do atendimento.</p>
-@foreach(var line in lines)
-{
-    <div class="form-grid"><label>Lote<select disabled="@ReadOnly" value="@line.BatchId" @onchange="e=>UpdateBatch(line,e.Value?.ToString() ?? string.Empty)"><option value="">Selecionar lote</option>@foreach(var batch in State.Rows("ProductBatches")){<option value="@batch.Id">@State.Name("Products",batch["product"]) · @batch["name"] · validade @batch["expires"]</option>}</select></label><label>Quantidade<input disabled="@ReadOnly" type="number" step="any" min="0.001" @bind="line.Quantity" @bind:after="Changed" /></label></div>
-    @if(!ReadOnly){<button @onclick="()=>Remove(line)">Remover produto</button>}
-}
-@if(!ReadOnly){<button @onclick="Add">Adicionar produto utilizado</button>}
+<section class="panel management-panel consumables-panel">
+    <header class="management-heading">
+        <h3>Consumo de produtos por lote</h3>
+        <p class="muted">A saída de estoque é registrada junto à finalização do atendimento.</p>
+    </header>
+    @if (lines.Count == 0)
+    {
+        <p class="empty management-empty">Nenhum produto registrado.</p>
+    }
+    @foreach (var line in lines)
+    {
+        <div class="management-card consumable-line" @key="line">
+            <div class="form-grid management-fields">
+                <label>Lote
+                    <select disabled="@ReadOnly" value="@line.BatchId" @onchange="e => UpdateBatch(line, e.Value?.ToString() ?? string.Empty)">
+                        <option value="">Selecionar lote</option>
+                        @foreach (var batch in State.Rows("ProductBatches"))
+                        {
+                            <option value="@batch.Id">@State.Name("Products", batch["product"]) · @batch["name"] · validade @ExpiryLabel(batch["expires"])</option>
+                        }
+                    </select>
+                </label>
+                <label>Quantidade<input disabled="@ReadOnly" type="number" step="any" min="0.001" @bind="line.Quantity" @bind:after="Changed" /></label>
+            </div>
+            @if (!ReadOnly)
+            {
+                <div class="management-line-footer">
+                    <button type="button" @onclick="() => Remove(line)">Remover produto</button>
+                </div>
+            }
+        </div>
+    }
+    @if (!ReadOnly)
+    {
+        <div class="management-actions">
+            <button type="button" @onclick="Add">Adicionar produto utilizado</button>
+        </div>
+    }
 </section>
 @code {
     [Parameter,EditorRequired] public ClinicEntry Entry {get;set;}=default!;
@@ -17,4 +48,8 @@
     private void Add(){lines.Add(new());Changed();}
     private void Remove(ConsumableLine line){lines.Remove(line);Changed();}
     private void UpdateBatch(ConsumableLine line,string id){line.BatchId=id;Changed();}
+    private static string ExpiryLabel(string value) =>
+        DateOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? date.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR"))
+            : value;
 }

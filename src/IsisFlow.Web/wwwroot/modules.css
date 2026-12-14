@@ -1,0 +1,169 @@
+/* Keep shared application surfaces independent of document and print layouts. */
+.access-layout {
+  width:min(1080px,100%); margin:auto; padding:clamp(14px,4vw,48px);
+  color:var(--ink); overflow-wrap:anywhere;
+}
+.access-layout .lock-brand {
+  display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin:0 0 24px;
+}
+.access-layout .lock-brand p { margin:0; display:block; color:var(--muted); letter-spacing:.08em; }
+.access-layout .lock-brand img { max-height:66px; object-fit:contain; }
+.access-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:start; }
+.access-options .panel,.access-options .lock-card {
+  padding:clamp(16px,2vw,28px); margin:0; border-radius:18px; min-width:0;
+}
+.access-options .account-access { border-top:4px solid var(--rose); }
+.access-options h2 { font-size:21px; margin:0 0 12px; }
+.access-options p { font-size:14px; line-height:1.55; margin:8px 0 16px; }
+.access-options .muted { font-size:13px; }
+.access-options form button,.access-options .account-access>button { width:100%; margin:6px 0; }
+.access-options input,.access-options output { min-width:0; max-width:100%; }
+.access-options .recovery-code { display:block; background:var(--blush); padding:14px; user-select:all; }
+.legacy-access { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+.legacy-access .panel:first-child { background:var(--blush); }
+.legacy-access .panel:first-child p { margin-bottom:0; }
+.workspace main[data-area]:not(.home-view,.schedule-view) { padding-top:16px; }
+.workspace main[data-area] > .notice {
+  padding:4px 14px; margin-bottom:14px; min-height:48px; overflow-wrap:anywhere;
+}
+main[data-area] > .notice button { white-space:normal; max-width:48%; min-height:44px; }
+.workspace main[data-area] > .page-heading { margin-bottom:4px; align-items:center; }
+.workspace main[data-area] > .page-heading h1 { overflow-wrap:anywhere; margin:0; }
+.workspace main[data-area] .page-heading .eyebrow { color:var(--rose); margin-bottom:5px; font-weight:600; }
+main[data-area] > .page-heading .actions:empty { display:none; }
+main[data-area] > .page-heading .page-purpose { margin-top:5px; }
+.workspace main[data-area] > .help-tools { gap:14px; margin-bottom:8px; }
+.workspace main[data-area] > .help-tools button { color:var(--muted); min-height:44px; padding:0; }
+.workspace main[data-area] > .help-tools button:hover { color:var(--rose); text-decoration:underline; }
+.workspace .panel :is(h2,h3,p,small,strong),.modal :is(h2,h3,p,small,strong) { overflow-wrap:anywhere; }
+.workspace .actions,.modal .actions,.workspace .section-heading,.modal .section-heading { flex-wrap:wrap; }
+.workspace .actions > *,.modal .actions > *,.workspace .section-heading > *,.modal .section-heading > * {
+  min-width:0; max-width:100%; overflow-wrap:anywhere;
+}
+.workspace .actions button,.modal .actions button,.records-panel button,.access-layout button {
+  min-height:44px; white-space:normal; overflow-wrap:anywhere; max-width:100%;
+}
+.workspace .records-panel { padding:0; container-type:inline-size; min-width:0; }
+.workspace .records-panel > .section-heading,.workspace .patient-search > .section-heading {
+  min-height:60px; padding:10px 20px; margin:0; background:var(--blush); border-radius:15px 15px 0 0;
+}
+.records-panel > .section-heading h2,.patient-search > .section-heading h2 { margin:0; }
+.records-panel .count,.patient-search .count {
+  display:inline-flex; align-items:center; justify-content:center; background:var(--paper);
+  min-width:28px; padding:4px 9px; color:var(--ink); font-size:13px; border-radius:20px; margin-left:4px;
+}
+.workspace .records-panel > .records-toolbar {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:10px;
+  background:none; border:none; margin:0; padding:16px 20px 8px;
+}
+.workspace .records-panel > .records-toolbar label { min-width:0; font-size:13px; }
+.records-panel > .records-toolbar button { justify-self:start; }
+.records-panel > .results-count { padding:4px 20px 12px; margin:0; }
+.records-panel .table-scroll { border-radius:0 0 16px 16px; }
+.records-panel .table-scroll table { table-layout:fixed; width:100%; }
+.records-panel .table-scroll :is(td,th) { overflow-wrap:anywhere; text-align:left; padding:14px 16px; }
+.records-panel .table-scroll th:first-child { width:24%; }
+.records-panel .table-scroll th:nth-child(3) { width:17%; }
+.records-panel .table-scroll th:last-child { width:28%; }
+.records-panel .record-title small { line-height:1.5; margin-top:4px; }
+.records-panel .record-details { font-variant-numeric:tabular-nums; line-height:1.6; }
+.records-panel .record-state .badge { white-space:normal; max-width:100%; line-height:1.4; }
+.records-panel .row-actions button { font-size:13px; }
+.records-panel .row-actions button:first-child { color:var(--rose); border-color:var(--line); background:var(--blush); }
+.records-panel .row-actions button:hover { border-color:var(--rose); }
+.patient-search { padding:0; }
+.workspace .patient-search .patient-result { border-radius:0; padding:16px 20px; width:100%; gap:12px; }
+.patient-search .patient-result:last-child { border-radius:0 0 16px 16px; }
+.patient-result > span:first-child { min-width:0; overflow-wrap:anywhere; }
+.workspace .financial-filters { padding:4px 18px; margin-bottom:12px; }
+.financial-filters summary { min-height:44px; cursor:pointer; padding:12px 0; color:var(--rose); font-weight:600; font-size:14px; }
+.financial-filters .form-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr)); align-items:end; }
+.financial-filters label:has(input[type=checkbox]) { display:flex; align-items:center; gap:10px; min-height:44px; }
+.financial-filters label,.financial-filters select { min-width:0; max-width:100%; }
+.workspace main[data-area="backup"] > .panel { max-width:900px; }
+.backup-steps { display:grid; gap:10px; padding-left:22px; margin:14px 0 20px; line-height:1.55; overflow-wrap:anywhere; }
+.backup-steps li::marker { font-weight:bold; color:var(--rose); }
+.workspace :is(.backup-card,.offline-card) h2 { margin-bottom:10px; }
+.workspace main[data-area="backup"] :is(button,input),.access-layout :is(button,input) { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.modal .form-grid > *, .modal .form-grid :is(input,select,textarea) { min-width:0; max-width:100%; }
+.modal.entry-dialog:not(.template-modal) { scroll-padding-block:24px 96px; }
+.modal.entry-dialog .entry-fields .form-section { padding:11px 14px; background:var(--blush); border:none; border-radius:10px; }
+.entry-dialog .form-section h3 { color:var(--ink); }
+.modal .hours-row { display:grid; grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1fr)); align-items:center; gap:10px; }
+.modal .hours-row label { min-width:0; }
+.modal .editor-footer { flex-wrap:wrap; gap:8px; }
+.modal .editor-footer button { overflow-wrap:anywhere; white-space:normal; min-height:44px; max-width:100%; }
+:is(.workspace,.access-layout,.modal) summary:focus-visible { outline:3px solid var(--brand-focus,var(--rose)); outline-offset:2px; }
+@container (max-width:760px) {
+  .workspace .records-panel .table-scroll table,.workspace .records-panel .table-scroll tbody { display:block; }
+  .workspace .records-panel .table-scroll thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+  .workspace .records-panel .table-scroll tr {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"name status" "details details" "tools tools";
+    padding:16px 18px; gap:8px 12px; border-top:1px solid var(--line);
+  }
+  .workspace .records-panel .table-scroll td { display:block; min-width:0; padding:0; border:none; }
+  .records-panel .record-title { grid-area:name; font-size:15px; }
+  .records-panel .record-state { grid-area:status; max-width:110px; }
+  .records-panel .record-details { grid-area:details; font-size:14px; }
+  .records-panel .record-tools { grid-area:tools; }
+  .records-panel .row-actions button { flex:1 1 110px; }
+}
+@container (max-width:560px) {
+  .workspace .records-panel > .section-heading { padding:10px 14px; }
+  .workspace .records-panel > .records-toolbar { padding:12px 14px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .workspace .records-panel > .records-toolbar :is(.record-search,button) { grid-column:1/-1; }
+  .records-panel > .results-count { padding:0 14px 12px; }
+  .workspace .records-panel .table-scroll tr { padding:14px; }
+  .workspace .records-panel > .records-toolbar label { display:flex; flex-direction:column; justify-content:end; }
+  .workspace .records-panel > .records-toolbar select { padding-inline:6px; }
+}
+@media(max-width:800px) {
+  .access-options { grid-template-columns:minmax(0,1fr); }
+  .access-layout { max-width:610px; }
+  .workspace main[data-area] > .page-heading { flex-wrap:wrap; gap:8px; }
+  .workspace main[data-area] > .page-heading .actions { flex:1 0 130px; max-width:220px; }
+  .workspace main[data-area] > .page-heading .primary { width:100%; white-space:normal; }
+  .workspace main[data-area] > .page-heading .page-purpose { display:none; }
+  .workspace main[data-area] > .notice { gap:8px; padding:2px 10px; margin-bottom:10px; }
+  .workspace main[data-area] > .notice button { font-size:12px; padding-inline:6px; }
+  .workspace main[data-area] > .help-tools { margin:0; }
+  .modal .hours-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .modal .hours-row label:first-child { grid-column:1/-1; }
+  .modal .hours-row label { margin:0; }
+}
+@media(max-width:700px) {
+  .workspace main[data-area] { padding:10px 12px 26px; }
+  .access-layout .lock-brand { gap:8px; margin-bottom:16px; }
+  .access-layout :is(input,select,textarea),.modal :is(input,select,textarea),.workspace main .records-panel :is(input,select) { font-size:16px; }
+  .workspace main[data-area] > .help-tools button { font-size:12px; }
+  .workspace main[data-area="backup"] .actions button { width:100%; }
+  .modal-backdrop:has(>.modal:not(.template-modal)) { padding:0; }
+  .modal-backdrop > .modal:not(.template-modal) {
+    width:100%; max-width:100%; max-height:100dvh; border-radius:0; padding:16px;
+    overscroll-behavior:contain; scroll-padding-block:30px 116px;
+  }
+  .modal .editor-footer button { font-size:13px; padding-inline:9px; flex:1 0 auto; }
+  .modal .editor-footer { padding:10px 0 max(10px,env(safe-area-inset-bottom)); }
+  .modal .hours-row { padding:10px 0; }
+  .modal .form-section { margin-top:4px; }
+}
+@media(max-height:480px) {
+  .modal.entry-dialog:not(.template-modal) .editor-footer { position:static; }
+}
+
+/* Embedded panel headings do not use the application header layout. */
+header.management-heading, header.management-record-heading {
+  height:auto; background:transparent; padding:0; border:none; min-width:0;
+}
+header.management-heading { display:block; }
+.workspace main[data-area] > .backup-reminder { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+.workspace main[data-area] > .backup-reminder button { max-width:none; }
+@container (max-width:340px) {
+  .workspace .records-panel > .records-toolbar select { font-size:14px; }
+}
+
+.modal .brand-color-mode > label, .modal .brand-color-mode select { min-width:0; max-width:100%; }
+@media (max-width:480px) {
+  .modal .branding-editor .brand-color-mode { grid-template-columns:minmax(0,1fr); }
+  .modal .brand-preview-switch button { min-height:44px; }
+}

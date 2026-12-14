@@ -1,7 +1,10 @@
-<nav class="clinical-navigation" aria-label="Navegação principal">
+<nav class="clinical-navigation @(moreOpen ? "show-more" : "")" aria-label="Navegação principal">
     <span class="nav-group-label">Principal</span>
-    <button class="@(Active is null && Special == "" ? "selected" : "")" aria-current="@(Active is null && Special == "" ? "page" : null)" @onclick="() => Navigate.InvokeAsync(null)"><span aria-hidden="true">⌂</span>Visão geral</button>
-    @foreach(var store in new[]{"Appointments", "Patients", "ClinicalRecords", "Procedures"})
+    <button class="@(Active is null && Special == "" ? "selected" : "")" aria-current="@(Active is null && Special == "" ? "page" : null)" @onclick="() => Go(null)"><span aria-hidden="true">⌂</span>Visão geral</button>
+    @ModuleButton("Appointments")
+    @ModuleButton("Patients")
+    <button type="button" class="more-nav" aria-expanded="@moreOpen" @onclick="() => moreOpen = !moreOpen">@(moreOpen ? "Menos" : "Mais")</button>
+    @foreach(var store in new[]{"ClinicalRecords", "Procedures"})
     { @ModuleButton(store) }
     <span class="nav-group-label">Gestão</span>
     @foreach(var store in new[]{"ConsentTemplates", "AnamnesisTemplates", "Quotes", "FinancialTransactions", "Products", "Suppliers", "Tasks"})
@@ -19,11 +22,22 @@
     [Parameter] public string Special { get; set; } = "";
     [Parameter] public EventCallback<ModuleSpec?> Navigate { get; set; }
     [Parameter] public EventCallback<string> OpenSpecial { get; set; }
+    private bool moreOpen;
+    private Task Go(ModuleSpec? module)
+    {
+        moreOpen = false;
+        return Navigate.InvokeAsync(module);
+    }
+    private Task GoSpecial(string id)
+    {
+        moreOpen = false;
+        return OpenSpecial.InvokeAsync(id);
+    }
     private RenderFragment ModuleButton(string store)
     {
         var module = Modules.All.Single(item => item.Store == store);
-        return @<button class="@(Active == module ? "selected" : "")" aria-current="@(Active == module ? "page" : null)" @onclick="() => Navigate.InvokeAsync(module)"><span aria-hidden="true">@Icon(store)</span>@module.Title</button>;
+        return @<button class="@(Active == module ? "selected" : "")" aria-current="@(Active == module ? "page" : null)" @onclick="() => Go(module)"><span aria-hidden="true">@Icon(store)</span>@module.Title</button>;
     }
-    private RenderFragment SpecialButton(string id, string title, string icon) => @<button class="@(Special == id ? "selected" : "")" aria-current="@(Special == id ? "page" : null)" @onclick="() => OpenSpecial.InvokeAsync(id)"><span aria-hidden="true">@icon</span>@title</button>;
+    private RenderFragment SpecialButton(string id, string title, string icon) => @<button class="@(Special == id ? "selected" : "")" aria-current="@(Special == id ? "page" : null)" @onclick="() => GoSpecial(id)"><span aria-hidden="true">@icon</span>@title</button>;
     private static string Icon(string store) => store switch { "Appointments" => "▦", "Patients" => "♙", "ClinicalRecords" => "▤", "Procedures" => "✧", "ConsentTemplates" => "▤", "AnamnesisTemplates" => "☷", "Quotes" => "≡", "FinancialTransactions" => "$", "Products" => "◇", "Suppliers" => "▱", "Tasks" => "✓", "Settings" => "⚙", _ => "·" };
 }

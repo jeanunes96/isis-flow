@@ -113,10 +113,18 @@ public partial class ClinicApp
         catch { error = "Armazenamento indisponível. Verifique se o navegador permite salvar dados neste dispositivo."; }
         loading = false;
     }
+    private bool visitEditorVisible;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
         {
+            var visitOpen = unlocked && active?.Store == "Appointments" && editing is not null;
+            if (OperatingSystem.IsBrowser() && visitOpen != visitEditorVisible)
+            {
+                visitEditorVisible = visitOpen;
+                await JS.InvokeVoidAsync("isisUi.visitFocus", visitOpen);
+            }
             if (accountMode && accountSyncNeedsRefresh && !accountSyncReading)
             {
                 accountSyncNeedsRefresh = false;
@@ -325,7 +333,7 @@ public partial class ClinicApp
         NewEntry();
         foreach (var field in template.Fields) editing![field.Key] = field.Value;
     }
-    private void OpenPatient(ClinicEntry patient) { patientHistory = patient; search = ""; }
+    private void OpenPatient(ClinicEntry patient) => patientHistory = patient;
     private void UsePatientTemplate(ClinicEntry template)
     {
         PrepareDocument(template);

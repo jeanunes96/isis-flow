@@ -1,17 +1,34 @@
 @using System.Text.Json
 @inject ClinicState State
-<section class="panel"><h2>Planos de tratamento</h2><p class="muted">Orçamentos aprovados geram planos. Registre somente procedimentos efetivamente realizados.</p>
-@foreach(var plan in State.Rows("TreatmentPlans").OrderByDescending(plan=>plan.CreatedAt))
+<section class="panel management-panel treatment-panel">
+<header class="management-heading">
+    <h2>Planos de tratamento</h2>
+    <p class="muted">Orçamentos aprovados geram planos. Registre somente procedimentos efetivamente realizados.</p>
+</header>
+@foreach (var plan in State.Rows("TreatmentPlans").OrderByDescending(plan => plan.CreatedAt))
 {
-    <article class="history-item"><h3>@plan["name"]</h3><p>@State.Name("Patients",plan["patient"]) · @plan["status"]</p>
-    @foreach(var item in QuoteCalculation.Read(plan).Select((line,index)=>(line,index)))
+    <article class="management-card treatment-card" @key="plan.Id">
+    <header class="management-record-heading">
+        <div><h3>@plan["name"]</h3><p>@State.Name("Patients", plan["patient"])</p></div>
+        <span class="badge">@plan["status"]</span>
+    </header>
+    @foreach (var item in QuoteCalculation.Read(plan).Select((line, index) => (line, index)))
     {
-        var completed=Completed(plan,item.index);
-        <div class="section-heading"><p>@item.line.Name · @completed / @item.line.Quantity realizados</p><div class="actions"><button disabled="@(completed<=0 || saving)" @onclick="()=>Change(plan,item.index,-1)">Corrigir quantidade</button><button disabled="@(completed>=item.line.Quantity || saving)" @onclick="()=>Change(plan,item.index,1)">Registrar realização</button></div></div>
+        var completed = Completed(plan, item.index);
+        <div class="treatment-procedure">
+            <div><h4>@item.line.Name</h4><p>@completed / @item.line.Quantity realizados</p></div>
+            <div class="management-actions">
+                <button disabled="@(completed <= 0 || saving)" @onclick="() => Change(plan, item.index, -1)">Corrigir quantidade</button>
+                <button class="primary" disabled="@(completed >= item.line.Quantity || saving)" @onclick="() => Change(plan, item.index, 1)">Registrar realização</button>
+            </div>
+        </div>
     }
     </article>
 }
-@if(State.Rows("TreatmentPlans").Count==0){<div class="empty">Aprove um orçamento para acompanhar seu plano de tratamento.</div>}
+@if (State.Rows("TreatmentPlans").Count == 0)
+{
+    <div class="empty management-empty">Aprove um orçamento para acompanhar seu plano de tratamento.</div>
+}
 <p class="error" role="alert">@error</p>
 </section>
 @code {

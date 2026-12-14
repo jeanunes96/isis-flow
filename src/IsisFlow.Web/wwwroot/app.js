@@ -2,7 +2,39 @@
   const drawings = new Map();
   let printBrand = { appName: 'ISIS Flow', clinicName: 'ISIS VITALITÉ' };
   let bridge;
+  let previousControl;
   window.isisUi = {
+    visitFocus(open) {
+      if (!open) {
+        const origin = previousControl?.deref();
+        previousControl = undefined;
+        if (origin?.isConnected && origin !== document.body) origin.focus({ preventScroll: true });
+        else document.querySelector('.schedule-view .page-heading button')?.focus({ preventScroll: true });
+        return;
+      }
+      const dialog = document.querySelector('[aria-labelledby="edit-title"]');
+      if (!dialog) return;
+      previousControl = new WeakRef(document.activeElement);
+      const close = dialog.querySelector('button[aria-label="Fechar"]');
+      close?.focus({ preventScroll: true });
+      let changed = false;
+      dialog.addEventListener('input', () => { changed = true; });
+      dialog.addEventListener('keydown', event => {
+        if (event.defaultPrevented || event.isComposing) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          if (!changed || window.confirm('Descartar alterações no agendamento?')) close?.click();
+        }
+        if (event.key !== 'Tab') return;
+        const controls = [...dialog.querySelectorAll('button,input,textarea,select,a[href],[tabindex]')]
+          .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+        const first = controls[0], last = controls.at(-1);
+        if (event.shiftKey && event.target === first || !event.shiftKey && event.target === last) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
+      });
+    },
     connect(reference) {
       bridge = reference;
       window.addEventListener('isis-vault-locked', () => { drawings.clear(); window.isisUi.applyBrand(null); bridge.invokeMethodAsync('VaultLocked'); });
@@ -138,3 +170,4 @@
     }
   }
 })();
+window.isisCompactCalendar = () => matchMedia('(max-width: 600px), (max-width: 900px) and (max-height: 480px)').matches;

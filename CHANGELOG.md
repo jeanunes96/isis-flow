@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.8.0 — 14/12/2026
+
+- Interface adaptada a celular, iPad, notebook e desktop nas 18 áreas do sistema.
+- Próximos horários na tela inicial, agenda diária em telas pequenas e retorno à data selecionada.
+- Busca preservada ao fechar o histórico, formulários responsivos e acesso aos demais módulos pelo menu Mais.
+- Revisão dos editores de documentos, fotografias, mapas, orçamentos, estoque, relatórios e backup.
+
 ## 0.7.0 — 10/12/2026 — candidata em validação
 
 - Identidade por clínica: nome, tema, cores, logos e configuração pública para login e instalação.

@@ -3,41 +3,81 @@
 @inject ClinicState State
 @inject IJSRuntime JS
 
-<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="document-heading">
-<div class="section-heading"><h2 id="document-heading">@Template["name"]</h2><button @onclick="Cancel" disabled="@saving">Fechar</button></div>
-<HelpGuide Context="signing" ShowTour="false" />
-@if (!prepared)
-{
-    <label for="document-patient">Paciente</label>
-    <select id="document-patient" @onchange="e => patientId = e.Value?.ToString() ?? string.Empty">
-        <option value="" selected="@(patientId == "")">Selecionar paciente</option>
-        @foreach (var patient in State.Rows("Patients").Where(row => row["status"] != "Arquivado"))
+<div class="modal-backdrop"><section class="modal document-composer" role="dialog" aria-modal="true" aria-labelledby="document-heading">
+    <div class="section-heading">
+        <h2 id="document-heading">@Template["name"]</h2>
+        <button @onclick="Cancel" disabled="@saving">Fechar</button>
+    </div>
+    <HelpGuide Context="signing" ShowTour="false" />
+    <div class="document-stage" @key="prepared">
+        @if (!prepared)
         {
-            <option value="@patient.Id" selected="@(patient.Id == patientId)">@patient["name"]</option>
+            <div class="document-participants">
+                <div><label for="document-patient">Paciente</label>
+                    <select id="document-patient" @onchange="e => patientId = e.Value?.ToString() ?? string.Empty">
+                        <option value="" selected="@(patientId == "")">Selecionar paciente</option>
+                        @foreach (var patient in State.Rows("Patients").Where(row => row["status"] != "Arquivado"))
+                        {
+                            <option value="@patient.Id" selected="@(patient.Id == patientId)">@patient["name"]</option>
+                        }
+                    </select>
+                </div>
+                <label>Profissional responsável<input @bind="professional" /></label>
+            </div>
+            @if (IsAnamnesis)
+            {
+                <AnamnesisFields Questions="questions" Answers="answers" Details="details" />
+            }
+            else
+            {
+                <DocumentTextEditor @bind-Value="body" AutomaticFields="true" />
+            }
         }
-    </select>
-    <label>Profissional responsável<input @bind="professional" /></label>
-    @if (IsAnamnesis)
-    {
-        <AnamnesisFields Questions="questions" Answers="answers" Details="details" />
-    }
-    else { <DocumentTextEditor @bind-Value="body" AutomaticFields="true" /> }
-    <button class="primary" @onclick="Prepare">Revisar conteúdo para assinatura</button>
-}
-else
-{
-    <p class="muted">Confira o texto final com o paciente. As duas assinaturas serão vinculadas a este conteúdo e à versão do modelo.</p>
-    <article class="document-preview"><h3>@Template["name"]</h3><p>Paciente @patientName · CPF @patientCpf</p><p>Profissional @professional</p>@if (IsAnamnesis) { <div style="white-space:pre-wrap">@resolvedBody</div> } else { <FormattedDocument Text="@resolvedBody" /> }</article>
-    <h3>Assinatura do paciente</h3>
-    <canvas id="patient-document-signature" width="800" height="220" aria-label="Assinatura do paciente"></canvas>
-    <button @onclick='() => JS.InvokeVoidAsync("isisUi.clearCanvas", "patient-document-signature").AsTask()'>Limpar assinatura do paciente</button>
-    <h3>Assinatura da profissional</h3>
-    <canvas id="professional-document-signature" width="800" height="220" aria-label="Assinatura da profissional"></canvas>
-    <button @onclick='() => JS.InvokeVoidAsync("isisUi.clearCanvas", "professional-document-signature").AsTask()'>Limpar assinatura da profissional</button>
-    <p class="muted">A assinatura desenhada registra o aceite. Sua validade e adequação devem ser avaliadas pela profissional e assessoria jurídica. Este mecanismo não utiliza certificado digital.</p>
-    <div class="actions"><button @onclick="BackToEditing" disabled="@saving">Editar conteúdo e refazer assinaturas</button><button class="primary" @onclick="Save" disabled="@saving">@(saving ? "Salvando…" : "Finalizar documento assinado")</button></div>
-}
-<p class="error" role="alert">@error</p>
+        else
+        {
+            <p class="muted">Confira o texto final com o paciente. As duas assinaturas serão vinculadas a este conteúdo e à versão do modelo.</p>
+            <article class="document-preview">
+                <h3>@Template["name"]</h3>
+                <p>Paciente @patientName · CPF @patientCpf</p>
+                <p>Profissional @professional</p>
+                @if (IsAnamnesis)
+                {
+                    <div class="document-answer-preview">@resolvedBody</div>
+                }
+                else
+                {
+                    <FormattedDocument Text="@resolvedBody" />
+                }
+            </article>
+            <div class="document-signatures">
+                <section class="document-signature">
+                    <h3>Assinatura do paciente</h3>
+                    <canvas id="patient-document-signature" width="800" height="220" aria-label="Assinatura do paciente"></canvas>
+                    <button @onclick='() => JS.InvokeVoidAsync("isisUi.clearCanvas", "patient-document-signature").AsTask()'>Limpar assinatura do paciente</button>
+                </section>
+                <section class="document-signature">
+                    <h3>Assinatura da profissional</h3>
+                    <canvas id="professional-document-signature" width="800" height="220" aria-label="Assinatura da profissional"></canvas>
+                    <button @onclick='() => JS.InvokeVoidAsync("isisUi.clearCanvas", "professional-document-signature").AsTask()'>Limpar assinatura da profissional</button>
+                </section>
+            </div>
+            <p class="muted">A assinatura desenhada registra o aceite. Sua validade e adequação devem ser avaliadas pela profissional e assessoria jurídica. Este mecanismo não utiliza certificado digital.</p>
+        }
+    </div>
+    <div class="document-composer-footer">
+        <p class="error" role="alert">@error</p>
+        <div class="actions">
+            @if (!prepared)
+            {
+                <button class="primary" @onclick="Prepare">Revisar conteúdo para assinatura</button>
+            }
+            else
+            {
+                <button @onclick="BackToEditing" disabled="@saving">Editar conteúdo e refazer assinaturas</button>
+                <button class="primary" @onclick="Save" disabled="@saving">@(saving ? "Salvando..." : "Finalizar documento assinado")</button>
+            }
+        </div>
+    </div>
 </section></div>
 
 @code {
@@ -146,4 +186,3 @@ else
         finally { saving = false; }
     }
 }
-

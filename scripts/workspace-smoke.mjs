@@ -6,13 +6,20 @@ const { chromium, webkit } = require(process.env.PLAYWRIGHT_MODULE || 'playwrigh
 const engineName = process.env.BROWSER_ENGINE || 'chromium';
 const engine = engineName === 'webkit' ? webkit : chromium;
 const browser = await engine.launch({ ...(engine === chromium ? { channel: process.env.BROWSER_CHANNEL || 'chrome' } : {}), headless: true });
-const page = await browser.newPage({ viewport: { width: 1366, height: 1024 } });
+const page = await browser.newPage({ locale:'pt-BR', hasTouch:process.env.TOUCH==='1', viewport: { width: 1366, height: 1024 } });
 const url = process.env.APP_URL || 'http://127.0.0.1:5181';
 const errors = [], external = [], results = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('request', request => { if (/^https?:/.test(request.url()) && !request.url().startsWith(url)) external.push(request.url()); });
 const button = name => page.getByRole('button', { name, exact: true });
-const navigate = name => page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
+const navigate = async name => {
+    const nav = page.getByRole('navigation');
+    const target = nav.getByRole('button', { name, exact: true });
+    if (!await target.isVisible() && await nav.locator('.more-nav').isVisible()) {
+        await nav.locator('.more-nav').click();
+    }
+    await target.click();
+};
 const save = async () => { await button('Salvar').click(); await page.getByRole('dialog').waitFor({ state: 'hidden' }); };
 await mkdir('TestResults/browser', { recursive: true });
 try {
@@ -42,6 +49,10 @@ try {
         await page.locator('.patient-result').filter({ hasText: 'João Conceição' }).waitFor();
         assert.equal(await page.locator('.patient-result').count(), 1);
     }
+    await page.locator('.patient-result').first().click();
+    await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).click();
+    assert.equal(await search.inputValue(), '11987654321');
+    assert.equal(await page.locator('.patient-result').count(), 1);
     await search.fill('paciente inexistente');
     await page.getByRole('heading', { name: 'Nenhum paciente encontrado' }).waitFor();
     await button('Limpar busca').click();
@@ -71,6 +82,7 @@ try {
     const bounds = await page.locator('.calendar.day').boundingBox();
     const dayBounds = await page.locator('.calendar-day').boundingBox();
     assert.ok(dayBounds.width > bounds.width * .95, 'Daily view must use full width');
+    await calendar.locator('.filter-drawer summary').click();
     await calendar.getByLabel('Situação na agenda').selectOption('Confirmado');
     assert.equal(await page.locator('.calendar-appointment').count(), 1);
     await calendar.getByLabel('Procedimento na agenda').selectOption({ label: 'Avaliação fictícia' });
@@ -89,18 +101,36 @@ try {
     results.push('Agenda diária ampla, filtros combinados, lista sem dias vazios e navegação de 30 dias');
 
     const screens = ['Visão geral','Agenda','Pacientes','Prontuários','Procedimentos','Documentos','Anamneses','Orçamentos','Financeiro','Estoque','Fornecedores','Acompanhamento','Planos de tratamento','Fotografias','Mapa facial','Relatórios','Backup e segurança','Configurações'];
-    for (const width of [1366, 1024, 768, 390]) {
-        await page.setViewportSize({ width, height: width === 1366 ? 1024 : 900 });
+    const sizes = [[390,844],[768,1024],[1366,768],[1920,1080],[320,568],[844,390],[1024,768],[1280,720],[1440,900]];
+    const issues = [];
+    for (const [width,height] of sizes) {
+        await page.setViewportSize({ width, height });
         for (const [index, name] of screens.entries()) {
             await navigate(name);
             await page.locator('.page-heading h1').waitFor();
             if (name === 'Planos de tratamento') assert.equal(await page.locator('.page-heading h1').innerText(), name);
             if (name === 'Fotografias') assert.equal(await page.getByLabel('Qualidade da imagem').inputValue(), '0.85');
-            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Page overflow: ${name} at ${width}`);
-            if (width === 1024) await page.screenshot({ path: `TestResults/browser/workspace-${engineName}-${index}.png` });
+            await page.evaluate(() => window.scrollTo(0,0));
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth-innerWidth);
+            if (overflow>1) issues.push({width,name,overflow});
+            if (process.env.CAPTURE_UI === '1' && [390,768,1366,1920,320].includes(width)) {
+                await page.screenshot({path:'TestResults/browser/view-'+engineName+'-'+width+'-'+index+'.png'});
+            }
         }
     }
     await page.setViewportSize({ width: 1366, height: 1024 });
+    await navigate('Visão geral');
+    await navigate('Agenda');
+    const record = page.locator('.records-panel tbody tr').filter({hasText:'Agendado'}).first();
+    page.once('dialog', popup => popup.dismiss());
+    await record.getByRole('button',{name:'Cancelar agendamento',exact:true}).click();
+    await record.getByRole('button',{name:'Abrir',exact:true}).click();
+    page.once('dialog', popup => popup.accept());
+    await page.getByRole('dialog').getByRole('button',{name:'Cancelar agendamento',exact:true}).click();
+    await page.getByRole('dialog').waitFor({state:'hidden'});
+    await page.locator('.records-panel .record-state').filter({hasText:'Cancelado'}).waitFor();
+    assert.equal(await page.locator('.records-panel tbody tr').count(),2);
+    results.push('Cancelamento exige confirmação e mantém o registro na agenda');
     await navigate('Visão geral');
     await button('Tema').click();
     assert.equal(await page.locator('.workspace').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(32, 29, 32)');
@@ -110,7 +140,8 @@ try {
     await page.locator('.catalog-card').first().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Salvar', exact: true }).waitFor();
     await page.screenshot({ path: `TestResults/browser/workspace-${engineName}-editor.png` });
-    results.push('18 áreas em quatro larguras, sem transbordamento da página; tema escuro e entrada do editor de documentos');
+    assert.deepEqual(issues, []);
+    results.push('18 áreas em nove tamanhos, sem transbordamento da página; tema escuro e entrada do editor de documentos');
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);
     results.push('Sem erros de página ou requisições externas');
@@ -118,6 +149,6 @@ try {
     console.log(JSON.stringify({ engine: engineName, results }));
 } catch (error) {
     await page.screenshot({ path: `TestResults/browser/workspace-${engineName}-failure.png` });
-    console.error(await page.locator('[role=dialog] label').allTextContents());
+    console.error('Falha ao verificar a interface com dados fictícios.');
     throw error;
 } finally { await browser.close(); }

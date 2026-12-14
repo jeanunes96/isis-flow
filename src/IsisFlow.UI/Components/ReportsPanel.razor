@@ -1,18 +1,67 @@
 @using IsisFlow.Domain
 @inject ClinicState State
 @inject IJSRuntime JS
-<section class="panel">
-<h2>Relatórios da clínica</h2>
-<div class="form-grid"><label>Relatório<select @bind="type">@foreach(var item in ReportData.Types){<option value="@item.Key">@item.Title</option>}</select></label>
-<label>De<input type="date" @bind:event="onisischange" @bind="from" /></label><label>Até<input type="date" @bind:event="onisischange" @bind="to" /></label></div>
-@if(from > to){<p role="alert">A data inicial precisa ser anterior ou igual à final.</p>}
+<section class="panel management-panel reports-panel">
+<header class="management-heading"><h2>Relatórios da clínica</h2></header>
+<div class="form-grid management-fields report-filters">
+    <label>Relatório
+        <select @bind="type">
+            @foreach (var item in ReportData.Types)
+            {
+                <option value="@item.Key">@item.Title</option>
+            }
+        </select>
+    </label>
+    <label>De<LocalDate @bind-Value="from" /></label>
+    <label>Até<LocalDate @bind-Value="to" /></label>
+</div>
+@if (from > to)
+{
+    <p class="error" role="alert">A data inicial precisa ser anterior ou igual à final.</p>
+}
 else
 {
     var report = ReportData.Build(State, type, DateOnly.FromDateTime(from), DateOnly.FromDateTime(to));
-    <p class="muted">@report.Note</p>
-    <div class="actions"><button @onclick="ExportCsv" disabled="@busy">Exportar CSV</button><button @onclick="Print" disabled="@busy">Imprimir / salvar PDF</button></div>
-    @if(report.Rows.Count == 0){<p>Nenhum registro para este relatório no período selecionado.</p>}
-    else{<div class="table-scroll"><table><thead><tr>@foreach(var column in report.Columns){<th>@column</th>}</tr></thead><tbody>@foreach(var row in report.Rows){<tr>@foreach(var cell in row){<td>@cell</td>}</tr>}</tbody></table></div>}
+    <div class="report-summary">
+        <p class="muted">@report.Note</p>
+        <div class="management-actions">
+            <button @onclick="ExportCsv" disabled="@busy">Exportar CSV</button>
+            <button @onclick="Print" disabled="@busy">Imprimir / salvar PDF</button>
+        </div>
+    </div>
+    @if (report.Rows.Count == 0)
+    {
+        <p class="empty management-empty">Nenhum registro para este relatório no período selecionado.</p>
+    }
+    else
+    {
+        <div class="table-scroll report-table-scroll" role="region" aria-label="@report.Title" tabindex="0">
+            <table role="table" aria-label="@report.Title">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        @for (var index = 0; index < report.Columns.Length; index++)
+                        {
+                            <th id="@($"report-column-{index}")" scope="col" role="columnheader">@report.Columns[index]</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
+                    @foreach (var row in report.Rows)
+                    {
+                        <tr role="row">
+                            @for (var index = 0; index < row.Length; index++)
+                            {
+                                <td role="cell" headers="@($"report-column-{index}")">
+                                    <span class="report-cell-label" aria-hidden="true">@report.Columns[index]</span>
+                                    <span>@row[index]</span>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 }
 <p class="error" role="alert">@error</p>
 </section>
@@ -36,4 +85,3 @@ else
         finally { busy = false; }
     }
 }
-
