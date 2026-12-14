@@ -72,7 +72,7 @@ try {
   const pdfDownload = page.waitForEvent('download');
   await button('Imprimir / salvar PDF').click();
   const downloaded = await pdfDownload;
-  assert.equal(downloaded.suggestedFilename(), 'isis-modelo.pdf');
+  assert.equal(downloaded.suggestedFilename(), 'isis-flow-modelo.pdf');
   const { readFile } = await import('node:fs/promises');
   const bytes = Array.from(await readFile(await downloaded.path()));
   const pdfText = await page.evaluate(async bytes => {

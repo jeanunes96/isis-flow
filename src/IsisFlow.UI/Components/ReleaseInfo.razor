@@ -1,5 +1,5 @@
 <details class="release-info">
-    <summary>@($"ISIS Flow · v{AppRelease.Version}") <span>Ver novidades</span></summary>
+    <summary>@($"{AppName} · v{AppRelease.Version}") <span>Ver novidades</span></summary>
     <section aria-label="Histórico de versões">
         <h2>Novidades da versão @AppRelease.Version</h2>
         <p><time datetime="@AppRelease.Date.ToString("yyyy-MM-dd")">@AppRelease.Date.ToString("dd/MM/yyyy")</time> · Em homologação</p>
@@ -8,3 +8,6 @@
         <p>A atualização do aplicativo preserva o cofre local. Mantenha também um backup externo recente.</p>
     </section>
 </details>
+@code {
+    [Parameter] public string AppName { get; set; } = "ISIS Flow";
+}

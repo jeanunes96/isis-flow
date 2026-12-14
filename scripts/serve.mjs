@@ -35,4 +35,3 @@ http.createServer(async (request, response) => {
     response.end(content);
   } catch { response.writeHead(500).end('Não foi possível carregar este recurso.'); }
 }).listen(port, '127.0.0.1', () => console.log(`ISIS Flow em http://127.0.0.1:${port}`));
-

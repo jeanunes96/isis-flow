@@ -19,7 +19,11 @@
         }
     </section>
 }
-@if (selected == "Photos")
+@if (selected == "Evolution")
+{
+    <PatientEvolution PatientId="@Patient.Id" />
+}
+else if (selected == "Photos")
 {
     <PhotosPanel PatientId="@Patient.Id" />
 }
@@ -56,8 +60,8 @@ else
     [Parameter] public EventCallback Closed { get; set; }
     [Parameter] public EventCallback Export { get; set; }
     [Parameter] public EventCallback<ClinicEntry> UseTemplate { get; set; }
-    private string selected="ClinicalRecords",feedback="";
-    private static readonly (string Store,string Label)[] Tabs=[("ClinicalRecords","Prontuário"),("Appointments","Agenda"),("FinancialTransactions","Financeiro"),("AnamnesisResponses","Anamnese"),("SignedDocuments","Documentos"),("Photos","Fotografias")];
+    private string selected="Evolution",feedback="";
+    private static readonly (string Store,string Label)[] Tabs=[("Evolution","Evolução"),("ClinicalRecords","Prontuário"),("Appointments","Agenda"),("FinancialTransactions","Financeiro"),("AnamnesisResponses","Anamnese"),("SignedDocuments","Documentos"),("Photos","Fotografias")];
     private async Task Verify(ClinicEntry document)
     {
         if(document["canonicalPayload"]==""){feedback="Este documento não possui conteúdo canônico verificável.";return;}

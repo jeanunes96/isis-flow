@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 0.7.0 — 10/12/2026 — candidata em validação
+
+- Identidade por clínica: nome, tema, cores, logos e configuração pública para login e instalação.
+- Evolução da paciente organizada por atendimento, com comparativos de antes e depois e exclusão confirmada de fotos sem referências clínicas.
+- Central de acompanhamento de retornos e orçamentos, inspirada nos projetos VoltaCliente e FechaOrçamento, com contato manual e próximos passos.
+- Ajustes para celular, tablet e notebook.
+- Login, recuperação, cache offline e importação não destrutiva para conta criptografada; ativação depende da configuração remota da clínica.
+- Gates de segurança, desempenho, microbenchmarks e preparação de revisão integrados ao fluxo de publicação.
+
 ## 0.6.0 — 01/12/2026
 
 - Revisão das 18 áreas com visual uniforme, contraste no tema escuro e atalhos de rotina.

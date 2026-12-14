@@ -1,0 +1,89 @@
+@inject IJSRuntime JS
+<section class="panel">
+    <h2>Conta e sincronização</h2>
+    <p>@status</p>
+    <button disabled="@(busy || offline)" @onclick="Synchronize">Sincronizar agora</button>
+    @if(offline){<p>Conecte este aparelho à internet e entre novamente na mesma conta. As alterações pendentes continuam guardadas neste aparelho.</p><button disabled="@busy" @onclick="RequireLogin">Bloquear para entrar com internet</button>}
+    <details>
+        <summary>Importar o cofre antigo deste aparelho</summary>
+        <p>Os registros serão copiados para sua conta com criptografia. Fotos ficam neste aparelho e o cofre original será preservado.</p>
+        <p>Antes de importar, guarde o backup do <strong>cofre antigo</strong>: bloqueie a conta, abra “Acesso ao cofre antigo” com a senha mestra e vá a Backup e segurança → Exportar backup. Salve e confira no iCloud Drive. Depois bloqueie o cofre e entre novamente na sua conta para continuar aqui.</p>
+        <label>Senha do cofre antigo<input type="password" autocomplete="off" @bind="oldVaultPassword" /></label>
+        <button disabled="@busy" @onclick="Preview">Conferir dados para importar</button>
+        @if (preview != "")
+        {
+            <p>@preview</p>
+            <ul aria-label="Registros encontrados para importar">@foreach(var count in previewCounts.Where(item => item.Value > 0)){<li>@CollectionName(count.Key): @count.Value</li>}</ul>
+            <p>@previewCounts.GetValueOrDefault("Photos") registros fotográficos e @previewCounts.GetValueOrDefault("FacialMappings") mapas faciais. Os arquivos de imagem permanecem neste aparelho; em outro dispositivo você verá os registros e a indicação de arquivo local.</p>
+            <label><input type="checkbox" @bind="backupConfirmed" /> Salvei e conferi uma cópia criptografada do cofre antigo no iCloud Drive.</label>
+            <button class="primary" disabled="@(busy || !backupConfirmed)" @onclick="Import">Copiar dados para minha conta</button>
+        }
+    </details>
+    <details>
+        <summary>Alterar a senha da conta</summary>
+        <label>Senha atual<input type="password" autocomplete="current-password" @bind="oldPassword" /></label>
+        <label>Nova senha<input type="password" autocomplete="new-password" minlength="12" @bind="newPassword" /></label>
+        <label>Repita a nova senha<input type="password" autocomplete="new-password" @bind="confirmation" /></label>
+        <button disabled="@busy" @onclick="ChangePassword">Salvar nova senha</button>
+    </details>
+    @if (error != "") { <p class="error" role="alert">@error</p> }
+</section>
+@code {
+    [Parameter] public EventCallback Changed { get; set; }
+    [Parameter] public EventCallback RequireLogin { get; set; }
+    private string status = "Consulte a sincronização antes de trocar de aparelho.", error = "", preview = "";
+    private string oldVaultPassword = "", oldPassword = "", newPassword = "", confirmation = "";
+    private bool busy, backupConfirmed, offline;
+    private Dictionary<string,int> previewCounts = new();
+    private static string CollectionName(string store) => Modules.All.FirstOrDefault(module => module.Store == store)?.Title ?? store switch { "Photos" => "Registros fotográficos", "FacialMappings" => "Mapas faciais", "ClinicalRecordRevisions" => "Revisões de prontuário", "SignedDocuments" => "Documentos assinados", "AnamnesisResponses" => "Anamneses preenchidas", "TreatmentPlans" => "Planos de tratamento", "AuditEvents" => "Histórico de alterações", "InventoryMovements" => "Movimentos de estoque", "PaymentInstallments" => "Pagamentos", _ => "Outros registros" };
+    private async Task<IJSObjectReference> Module() => await JS.InvokeAsync<IJSObjectReference>("import", "./_content/IsisFlow.Infrastructure/account-bridge.js");
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var current = await (await Module()).InvokeAsync<System.Text.Json.JsonElement>("accountStatus");
+            var pending = current.GetProperty("pending").GetInt32();
+            offline = current.TryGetProperty("offline", out var mode) && mode.GetBoolean();
+            status = offline ? $"Cópia offline. {pending} operações aguardam envio. Entre novamente com internet para sincronizar." : $"{pending} operações locais pendentes. Sincronize antes de trocar de aparelho.";
+        }
+        catch (JSException) { error = "Não foi possível conferir o estado da conta. Preserve seu backup e entre novamente."; }
+    }
+    private async Task Run(Func<Task> action)
+    {
+        if (busy) return;
+        busy = true; error = "";
+        try { await action(); }
+        catch (JSException) { error = "A operação não foi concluída. Confira a conexão e os campos. Em caso de conflito, preserve o backup e não substitua os dados."; }
+        finally { busy = false; }
+    }
+    private Task Synchronize() => Run(async () =>
+    {
+        var result = await (await Module()).InvokeAsync<System.Text.Json.JsonElement>("sync");
+        status = $"Sincronização conferida. {result.GetProperty("pending").GetInt32()} operações locais pendentes.";
+        await Changed.InvokeAsync();
+    });
+    private Task Preview() => Run(async () =>
+    {
+        preview = ""; previewCounts.Clear(); backupConfirmed = false;
+        try
+        {
+            var result = await (await Module()).InvokeAsync<System.Text.Json.JsonElement>("previewMigration", oldVaultPassword);
+            preview = $"Encontrados {result.GetProperty("records").GetInt32()} registros. A importação exige uma conta vazia e preserva o original.";
+            if(result.TryGetProperty("counts",out var counts)) foreach(var item in counts.EnumerateObject()) previewCounts[item.Name] = item.Value.GetInt32();
+        }
+        finally { oldVaultPassword = ""; }
+    });
+    private Task Import() => Run(async () =>
+    {
+        await (await Module()).InvokeVoidAsync("migrate", backupConfirmed);
+        preview = ""; backupConfirmed = false;
+        status = "Importação conferida e concluída. O cofre original permanece neste aparelho.";
+        await Changed.InvokeAsync();
+    });
+    private Task ChangePassword() => Run(async () =>
+    {
+        if (newPassword.Length < 12 || newPassword != confirmation) { error = "Use pelo menos 12 caracteres e confirme a mesma senha."; return; }
+        try { await (await Module()).InvokeVoidAsync("changePassword", oldPassword, newPassword); status = "Senha alterada. Seu código de recuperação continua necessário."; }
+        finally { oldPassword = newPassword = confirmation = ""; }
+    });
+}

@@ -1,19 +1,86 @@
 @inject ClinicState State
-<div class="dashboard-grid">
-<section class="panel"><h2>Sem atendimento nos últimos 90 dias</h2>
-@if(!ClinicalMetrics.InactivePatients(State, Today).Any()){<p class="muted">Nenhum paciente nessa condição.</p>}
-@foreach(var patient in ClinicalMetrics.InactivePatients(State, Today)){<p>@patient["name"] · @(patient["contact"] == "Sim" ? "Contato autorizado" : "Contato não autorizado")</p>}
+<section class="panel followup-overview">
+    <span class="eyebrow">RELACIONAMENTO COM PACIENTES</span>
+    <h2>Retornos e propostas, no momento certo</h2>
+    <p>Organize os próximos contatos. Nada é enviado automaticamente; confira a preferência da paciente antes de preparar uma mensagem.</p>
+    <div class="followup-tabs" role="group" aria-label="Tipo de acompanhamento">
+        <button aria-pressed="@(kind == "return")" @onclick='() => kind = "return"'>VoltaCliente · retornos (@Opportunities.Count(x => x.Kind == "return"))</button>
+        <button aria-pressed="@(kind == "quote")" @onclick='() => kind = "quote"'>FechaOrçamento · propostas (@Opportunities.Count(x => x.Kind == "quote"))</button>
+    </div>
+    @if(kind == "return"){<label>Sem atendimento há<select @bind="inactivityDays"><option value="30">30 dias</option><option value="45">45 dias</option><option value="60">60 dias</option><option value="90">90 dias</option></select></label>}
+    <p class="muted">@(kind == "return" ? $"Pacientes com atendimento concluído há {inactivityDays} dias ou mais, sem agendamento futuro." : "Orçamentos pendentes ou enviados, dentro da validade. Propostas aprovadas, recusadas, vencidas e rascunhos ficam fora desta lista.") Somente pacientes com contato autorizado. Contatos concluídos nos últimos 7 dias e sugestões já programadas não reaparecem.</p>
+    @if(!Opportunities.Any(x => x.Kind == kind)){<div class="empty"><h3>Nenhum contato sugerido agora</h3><p>Os acompanhamentos programados continuam na lista de tarefas abaixo.</p></div>}
+    <div class="followup-cards">
+    @foreach(var item in Opportunities.Where(x => x.Kind == kind))
+    {
+        <article class="followup-card" @key="item.TaskId">
+            <div><h3>@item.Patient["name"]</h3><p>@item.Reason</p>@if(item.Kind == "quote"){<strong>@item.Amount.ToString("C2", CultureInfo.GetCultureInfo("pt-BR"))</strong>}<small>@(item.Patient["contact"] == "Sim" ? "Contato autorizado no cadastro" : "Sem autorização de contato — revise o cadastro")</small></div>
+            <div class="actions"><button disabled="@busy" @onclick="() => Schedule(item)">Programar para hoje</button><button disabled='@(item.Patient["contact"] != "Sim" || busy)' @onclick="() => Prepare(item)">Preparar mensagem</button></div>
+        </article>
+    }
+    </div>
+    <p role="status">@feedback</p>
 </section>
+<section class="panel"><h2>Próximos contatos</h2><p class="muted">Valores de propostas representam oportunidades; não são receita confirmada. Concluir um acompanhamento não aprova um orçamento.</p>
+@if(!Pending.Any()){<p>Nenhum acompanhamento programado.</p>}
+@foreach(var task in Pending){<article class="followup-card"><div><h3>@State.Name("Patients",task["patient"])</h3><p>@task["name"] · Próximo contato: @DateLabel(task["date"])</p><small>Último contato: @DateLabel(task["lastContact"])</small></div><div class="actions"><button disabled="@(busy || !PatientFollowUp.ContactDue(task, Today))" @onclick="() => PrepareTask(task)">Preparar mensagem</button><button disabled="@busy" @onclick="() => UpdateTask(task, false)">Adiar 7 dias</button><button disabled="@busy" @onclick="() => UpdateTask(task, true)">Concluir acompanhamento</button></div></article>}
+</section>
+<div class="dashboard-grid">
 <section class="panel"><h2>Aniversariantes do mês</h2>
-@if(!State.Rows("Patients").Any(row => row["status"] != "Arquivado" && DateOnly.TryParse(row["birth"], out var birth) && birth.Month == Today.Month)){<p class="muted">Nenhum aniversário cadastrado para este mês.</p>}
-@foreach(var patient in State.Rows("Patients").Where(row => row["status"] != "Arquivado" && DateOnly.TryParse(row["birth"], out var birth) && birth.Month == Today.Month)){<p>@patient["name"] · @DateOnly.Parse(patient["birth"]).ToString("dd/MM")</p>}
+@if(!Birthdays.Any()){<p class="muted">Nenhum aniversário cadastrado para este mês.</p>}
+@foreach(var patient in Birthdays){<p>@patient["name"] · @DateOnly.Parse(patient["birth"]).ToString("dd/MM")</p>}
 </section>
 <section class="panel"><h2>Retornos previstos</h2>
-@if(!State.Rows("Appointments").Any(row => DateOnly.TryParse(row["return"], out var date) && date >= Today && date <= Today.AddDays(30))){<p class="muted">Nenhum retorno previsto nos próximos 30 dias.</p>}
-@foreach(var appointment in State.Rows("Appointments").Where(row => DateOnly.TryParse(row["return"], out var date) && date >= Today && date <= Today.AddDays(30)).OrderBy(row => row["return"])){<p>@State.Name("Patients", appointment["patient"]) · @DateOnly.Parse(appointment["return"]).ToString("dd/MM/yyyy")</p>}
+@if(!Returns.Any()){<p class="muted">Nenhum retorno previsto nos próximos 30 dias.</p>}
+@foreach(var appointment in Returns){<p>@State.Name("Patients", appointment["patient"]) · @DateOnly.Parse(appointment["return"]).ToString("dd/MM/yyyy")</p>}
 </section>
 <section class="panel"><h2>Planos de tratamento pendentes</h2>
 @if(!State.Rows("TreatmentPlans").Any(row => row["status"] != "Concluído")){<p class="muted">Nenhum plano pendente para acompanhar.</p>}
-@foreach(var plan in State.Rows("TreatmentPlans").Where(row => row["status"] != "Concluído")){<p>@State.Name("Patients", plan["patient"]) · @plan["name"]</p>}
-</section></div>
-@code { private DateOnly Today => ClinicalMetrics.SaoPauloDate(DateTimeOffset.UtcNow); }
+@foreach(var plan in State.Rows("TreatmentPlans").Where(row => row["status"] != "Concluído")){<p>@State.Name("Patients",plan["patient"]) · @plan["name"]</p>}
+</section>
+</div>
+@if(contact is not null){<WhatsAppMessage @key="contact.Id" Patient="contact" Context="contactContext" FollowUpTask="contactTask" Recorded="StateHasChanged" Closed="() => contact = null" />}
+@code {
+    private DateOnly Today => ClinicalMetrics.SaoPauloDate(DateTimeOffset.UtcNow);
+    private string kind = "return", feedback = "", contactContext = "";
+    private bool busy;
+    private int inactivityDays = 90;
+    private ClinicEntry? contact, contactTask;
+    private IReadOnlyList<FollowUpOpportunity> Opportunities => PatientFollowUp.Opportunities(State.Rows("Patients"), State.Rows("Appointments"), State.Rows("Quotes"), State.Rows("Tasks"), Today, inactivityDays);
+    private IEnumerable<ClinicEntry> Pending => State.Rows("Tasks").Where(t => t["status"] == "Pendente" && t["followUpKind"] != "" && State.Rows("Patients").Any(p => p.Id == t["patient"] && p["status"] != "Arquivado" && p["contact"] == "Sim") && (t["followUpKind"] != "quote" || State.Rows("Quotes").Any(q => q.Id == t["sourceId"] && q["status"] is "Pendente" or "Enviado" && DateOnly.TryParse(q["validUntil"],out var expiry) && expiry >= Today))).OrderBy(t => t["date"]);
+    private static string DateLabel(string value) => DateOnly.TryParse(value, out var date) ? date.ToString("dd/MM/yyyy") : "Não registrado";
+    private IEnumerable<ClinicEntry> Birthdays => State.Rows("Patients").Where(row => row["status"] != "Arquivado" && DateOnly.TryParse(row["birth"], out var birth) && birth.Month == Today.Month);
+    private IEnumerable<ClinicEntry> Returns => State.Rows("Appointments").Where(row => row["status"] is not "Cancelado" and not "Não compareceu" && DateOnly.TryParse(row["return"], out var date) && date >= Today && date <= Today.AddDays(30)).OrderBy(row => row["return"]);
+    private async Task Prepare(FollowUpOpportunity item)
+    {
+        await Schedule(item);
+        contactTask = State.Rows("Tasks").FirstOrDefault(t => t.Id == item.TaskId);
+        if(contactTask is null) return;
+        contact = item.Patient;
+        contactContext = item.Kind == "quote" ? "Você gostaria de conversar sobre a proposta que preparamos? Estamos à disposição para esclarecer suas dúvidas." : "Gostaria de conversar sobre um próximo atendimento? Estamos à disposição para combinar um horário.";
+    }
+    private void PrepareTask(ClinicEntry task)
+    {
+        if(!PatientFollowUp.ContactDue(task, Today)) return; contact = State.Rows("Patients").Single(p => p.Id == task["patient"]); contactTask = task;
+        contactContext = task["followUpKind"] == "quote" ? "Gostaria de conversar sobre a proposta que preparamos?" : "Gostaria de conversar sobre seu próximo atendimento?";
+    }
+    private async Task UpdateTask(ClinicEntry task, bool complete)
+    {
+        if(busy) return; busy = true;
+        try {var changed=task.Copy(); changed["status"] = complete ? "Concluída" : "Pendente"; changed["date"] = Today.AddDays(complete ? 0 : 7).ToString("yyyy-MM-dd"); await State.SaveAsync("Tasks",changed); feedback = complete ? "Acompanhamento concluído." : "Próximo contato adiado por 7 dias.";}
+        catch(Exception exception) when(exception is JSException or InvalidOperationException or IsisFlow.Domain.DomainException){feedback="Não foi possível salvar. Reabra a tela e tente novamente.";}
+        finally{busy=false;}
+    }
+    private async Task Schedule(FollowUpOpportunity item)
+    {
+        if(busy) return;
+        busy = true; feedback = "";
+        try
+        {
+            if(!State.Rows("Tasks").Any(t => t.Id == item.TaskId)) await State.SaveAsync("Tasks", PatientFollowUp.CreateTask(item, Today));
+            feedback = "Acompanhamento salvo para hoje. Consulte a lista de tarefas abaixo para registrar o resultado.";
+        }
+        catch(Exception exception) when(exception is JSException or InvalidOperationException or IsisFlow.Domain.DomainException){feedback = "Não foi possível salvar o acompanhamento. Reabra a tela e tente novamente.";}
+        finally {busy = false;}
+    }
+}

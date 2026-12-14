@@ -166,13 +166,13 @@ export async function unlock(password) {
     nextUnlockAt = 0;
     activityAt = Date.now();
 }
-export function lock() {
+export function lock(emitEvent = true) {
     activeKey = undefined;
     activeHeader = undefined;
     lastExportAt = undefined;
     versions.clear();
     generation++;
-    globalThis.dispatchEvent?.(new CustomEvent('isis-vault-locked'));
+    if (emitEvent) globalThis.dispatchEvent?.(new CustomEvent('isis-vault-locked'));
 }
 export function setIdleTimeout(minutes) {
     requireUnlocked();
@@ -217,6 +217,31 @@ export async function commit(mutations) {
         throw error('A operação deve conter entre 1 e 10.000 alterações.');
     const unique = new Set();
     const prepared = [];
+    // Reference validation and the write share a revision guard. Another tab
+    // cannot create a map between checking references and deleting its photo.
+    let photoRevision;
+    if (mutations.some(m => m.store === 'Photos' && m.delete || m.store === 'FacialMappings' && !m.delete)) {
+        const data = await snapshot(STORES), plain = {};
+        photoRevision = data.header.revision;
+        for (const store of STORES) {
+            plain[store] = [];
+            for (const row of data.tables[store]) plain[store].push(await decrypt(session.key, row.envelope, recordAad(data.header, store, row.id, row.version)));
+        }
+        for (const change of mutations.filter(m => m.store === 'Photos' && m.delete)) {
+            for (const store of ['FacialMappings','ClinicalRecords','ClinicalRecordRevisions','SignedDocuments','AnamnesisResponses']) {
+                if (plain[store].some(row => Object.entries(row.fields ?? row.Fields ?? {}).some(([key,value]) =>
+                    value === change.id || ['canonicalPayload','attachments'].includes(key) && typeof value === 'string' && value.includes(change.id))))
+                    throw error('Esta fotografia está vinculada a um registro clínico e deve ser preservada.');
+            }
+        }
+        for (const change of mutations) {
+            checkStore(change.store);
+            plain[change.store] = plain[change.store].filter(row => String(row.id ?? row.Id) !== change.id);
+            if (!change.delete) plain[change.store].push(change.value);
+        }
+        validateClinicalRelations(plain);
+        verifySession(session);
+    }
     for (const mutation of mutations) {
         checkStore(mutation.store);
         checkId(mutation.id);
@@ -247,6 +272,10 @@ export async function commit(mutations) {
         const headerRequest = meta.get('vault');
         headerRequest.onsuccess = () => {
             const currentHeader = headerRequest.result;
+            if (photoRevision !== undefined && currentHeader?.revision !== photoRevision) {
+                fail('Os vínculos das fotografias mudaram em outra operação. Atualize e tente novamente.');
+                return;
+            }
             if (!activeKey || generation !== session.generation || currentHeader?.vaultId !== session.header.vaultId || currentHeader?.epoch !== session.header.epoch) {
                 fail('O cofre foi bloqueado ou substituído. Desbloqueie e tente novamente.');
                 return;
@@ -338,6 +367,32 @@ async function readBackup(json, password) {
     return { key, header: file.header, tables: payload.tables, preview: { schemaVersion: SCHEMA, createdAt: payload.createdAt, records, counts } };
 }
 export async function previewBackup(json, password) { return (await readBackup(json, password)).preview; }
+// Read-only migration entry point. Does not unlock the legacy UI, update metadata,
+// clear stores or reuse the legacy key for the cloud account.
+export async function readMigrationSnapshot(password) {
+    const data = await snapshot(STORES);
+    if (!data.header) throw error('Não há cofre local para importar neste aparelho.');
+    validateHeader(data.header);
+    const key = await derive(password, data.header.salt, data.header.iterations);
+    const verifier = await decrypt(key, data.header.verifier, `${data.header.vaultId}/verifier`);
+    if (verifier.marker !== 'ISIS-FLOW-VAULT' || verifier.vaultId !== data.header.vaultId)
+        throw error('Senha incorreta ou cofre danificado.');
+    const records = [], plaintext = {};
+    for (const store of STORES) {
+        plaintext[store] = [];
+        for (const row of data.tables[store]) {
+            const value = await decrypt(key, row.envelope, recordAad(data.header, store, row.id, row.version));
+            if (String(value.id ?? value.Id) !== row.id) throw error('Identidade de registro inconsistente.');
+            plaintext[store].push(value);
+            records.push({ collection: store, id: row.id, version: row.version, value });
+        }
+    }
+    validateClinicalRelations(plaintext);
+    const raw = encoder.encode(JSON.stringify(data));
+    const fingerprint = bytesToBase64(new Uint8Array(await crypto.subtle.digest('SHA-256', raw)));
+    raw.fill(0);
+    return { vault: data.header.vaultId, revision: data.header.revision, fingerprint, records };
+}
 export async function restoreBackup(json, password, confirmation) {
     if (confirmation !== 'RESTAURAR') throw error('Digite RESTAURAR para confirmar a substituição dos dados locais.');
     const initial = await snapshot([]);

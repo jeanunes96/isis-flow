@@ -1,0 +1,13 @@
+/* Applied after base styles. Semantic theme values are validated by branding.js. */
+.primary,button.primary,[data-theme=dark] button.primary{background:var(--brand-action,var(--rose));color:var(--brand-action-text,#fff);border-color:var(--brand-action,var(--rose))}
+.welcome,[data-theme=dark] .welcome{background:var(--blush);color:var(--ink)}
+.welcome p,[data-theme=dark] .welcome p{color:var(--muted)}
+.welcome-art{background:var(--paper);color:var(--rose)}
+.welcome-art span{overflow-wrap:anywhere;font-size:clamp(18px,2.8vw,42px);text-align:center}
+.welcome-art em{color:var(--muted);text-align:center;overflow-wrap:anywhere}
+.wordmark{overflow-wrap:anywhere;line-height:1.25}
+.avatar{background:var(--blush);color:var(--rose)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--brand-focus,var(--rose));outline-offset:3px}
+.brand-logo-dark{display:none}
+[data-theme=dark] .brand-logo-dark{display:block}
+[data-theme=dark] .brand-logo-has-dark{display:none}

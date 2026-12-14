@@ -6,7 +6,10 @@
     @if (PatientId == "")
     {
         <label>Paciente<select aria-label="Paciente" @bind="patientId" @bind:after="ResetComparison"><option value="">Selecionar paciente</option>@foreach(var patient in State.Rows("Patients")){<option value="@patient.Id">@patient["name"]</option>}</select></label>
-        <label>Atendimento<select @bind="appointmentId" @bind:after="SelectPair"><option value="">Sem vínculo com agendamento</option>@foreach(var appointment in State.Rows("Appointments").Where(a => a["patient"] == patientId)){<option value="@appointment.Id">@appointment["date"] — @State.Name("Procedures", appointment["procedure"])</option>}</select></label>
+    }
+    @if (AppointmentId == "")
+    {
+        <label>Atendimento<select @bind="appointmentId" @bind:after="SelectPair"><option value="">Sem vínculo com agendamento</option>@foreach(var appointment in State.Rows("Appointments").Where(a => a["patient"] == patientId).OrderByDescending(a => a["date"])){<option value="@appointment.Id">@AppointmentLabel(appointment)</option>}</select></label>
     }
     <label>Classificação<select @bind="kind"><option>Antes</option><option>Depois</option><option>Retorno</option></select></label>
     <label>Data da fotografia<input type="date" @bind:event="onisischange" @bind="photoDate" /></label>
@@ -25,7 +28,7 @@
         <label>Primeira fotografia<select @bind="beforeId"><option value="">Selecionar</option>@foreach(var photo in Photos){<option value="@photo.Id">@Caption(photo)</option>}</select></label>
         <label>Segunda fotografia<select @bind="afterId"><option value="">Selecionar</option>@foreach(var photo in Photos){<option value="@photo.Id">@Caption(photo)</option>}</select></label>
     </div>
-    @if (Before is not null && After is not null)
+    @if (Before is not null && After is not null && Before["image"] != "" && After["image"] != "")
     {
         <div class="actions"><button @onclick="() => slider = !slider">@(slider ? "Ver lado a lado" : "Ver sobreposição")</button></div>
         @if(slider)
@@ -38,8 +41,12 @@
             <div class="photo-grid"><figure><img src="@Before["image"]" alt="Primeira fotografia"/><figcaption>@Caption(Before)</figcaption></figure><figure><img src="@After["image"]" alt="Segunda fotografia"/><figcaption>@Caption(After)</figcaption></figure></div>
         }
     }
+    else if (Before is not null && After is not null)
+    {
+        <p class="notice">Para comparar, abra o aparelho que contém as duas fotografias ou restaure uma cópia dos arquivos locais.</p>
+    }
     <h2>Histórico de fotografias</h2>
-    <div class="photo-grid">@foreach(var photo in Photos){<figure><button class="photo-open" @onclick="() => { zoomed = photo; zoom = 1; }"><img src="@photo["image"]" alt="@Caption(photo)" /></button><figcaption>@Caption(photo)<p>@photo["notes"]</p></figcaption></figure>}</div>
+    <div class="photo-grid">@foreach(var photo in Photos){<figure>@if(photo["image"] != ""){<button class="photo-open" @onclick="() => { zoomed = photo; zoom = 1; }"><img src="@photo["image"]" alt="@Caption(photo)" /></button>}else{<div class="photo-unavailable" role="status">Fotografia disponível somente no aparelho de origem. Restaure o backup dos arquivos locais para vê-la aqui.</div>}<figcaption>@Caption(photo)<p>@photo["notes"]</p><button class="subtle" disabled="@busy" @onclick="() => Delete(photo)">Excluir fotografia</button></figcaption></figure>}</div>
 }
 else { <p class="muted">Selecione um paciente e importe a primeira fotografia para acompanhar sua evolução.</p> }
 </section>
@@ -58,7 +65,7 @@ else { <p class="muted">Selecione um paciente e importe a primeira fotografia pa
     private int maximumDimension = 1800, split = 50;
     private bool busy, slider;
     private ClinicEntry? zoomed;
-    private IEnumerable<ClinicEntry> Photos => State.Rows("Photos").Where(p => p["patient"] == patientId).OrderByDescending(p => p["date"]).ThenByDescending(p => p.CreatedAt);
+    private IEnumerable<ClinicEntry> Photos => PhotoEvolution.ForAppointment(State.Rows("Photos"), patientId, appointmentId);
     private ClinicEntry? Before => Photos.FirstOrDefault(p => p.Id == beforeId);
     private ClinicEntry? After => Photos.FirstOrDefault(p => p.Id == afterId);
     protected override void OnParametersSet()
@@ -72,17 +79,31 @@ else { <p class="muted">Selecione um paciente e importe a primeira fotografia pa
     private void ResetComparison() { appointmentId = ""; zoomed = null; SelectPair(); }
     private void SelectPair()
     {
-        var candidates = Photos.Where(photo => appointmentId == "" || photo["appointment"] == appointmentId).ToArray();
-        beforeId = afterId = "";
-        foreach (var after in candidates.Where(photo => photo["kind"] == "Depois"))
+        zoomed = null;
+        var pair = PhotoEvolution.Pair(Photos);
+        beforeId = pair.Before?.Id ?? "";
+        afterId = pair.After?.Id ?? "";
+    }
+    private string AppointmentLabel(ClinicEntry appointment) => $"{(DateTime.TryParse(appointment["date"], out var date) ? date.ToString("dd/MM/yyyy HH:mm") : "Data não informada")} — {State.Name("Procedures", appointment["procedure"])}";
+    private async Task Delete(ClinicEntry photo)
+    {
+        if (busy) return;
+        busy = true; error = message = "";
+        try
         {
-            var before = candidates.FirstOrDefault(photo => photo["kind"] == "Antes"
-                && photo["appointment"] == after["appointment"] && string.CompareOrdinal(photo["date"], after["date"]) <= 0);
-            if (before is null) continue;
-            beforeId = before.Id;
-            afterId = after.Id;
-            break;
+            if (!await JS.InvokeAsync<bool>("confirm", "Excluir esta fotografia deste aparelho? A exclusão não pode ser desfeita aqui. Cópias em backups anteriores permanecem preservadas.")) return;
+            await State.LoadAsync();
+            var current = State.Rows("Photos").SingleOrDefault(row => row.Id == photo.Id && row["patient"] == patientId);
+            if (current is null) throw new InvalidOperationException("A fotografia já foi removida. Atualize a galeria.");
+            PhotoEvolution.EnsureCanDelete(current, State.Data);
+            var audit = new ClinicEntry(); audit["name"] = "Photos"; audit["recordId"] = current.Id; audit["action"] = "Excluir fotografia";
+            await State.Vault.CommitAsync([new("Photos", current.Id, null, Delete: true), new("AuditEvents", audit.Id, audit)]);
+            await State.LoadAsync();
+            zoomed = null; SelectPair();
+            message = "Fotografia excluída. O registro da exclusão foi preservado.";
         }
+        catch (Exception exception) { error = exception.Message; }
+        finally { busy = false; }
     }
     private static string Caption(ClinicEntry photo) => $"{photo["kind"]} · {(DateTime.TryParse(photo["date"], out var date) ? date.ToString("dd/MM/yyyy") : photo.CreatedAt.ToString("dd/MM/yyyy"))}";
 

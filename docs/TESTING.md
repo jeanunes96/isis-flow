@@ -1,5 +1,23 @@
 # Evidências de testes — 29/11/2026
 
+## Candidata 0.7.0 — 10/12/2026
+
+Build sem avisos, formatação, publish local e 143 testes .NET passaram (44 Domain, 3 Application, 96 componentes). Chromium/WebKit passaram login, confirmação de recuperação, importação preservando o fingerprint do cofre, offline, recuperação, sincronização automática, falha de rede com fila preservada e retomada. Marca pública, fotografias/evolução, acompanhamento e tour de 20 telas também passaram nos dois motores. Repositório rejeita backup adulterado e snapshot corrompido antes de substituir dados; impede substituição de referências a anexos ausentes no aparelho.
+
+Gates locais: 90 arquivos verificados, microbenchmark 1,22 ms, abertura mediana 526 ms, transferência 10,31 MB, maior tarefa 183 ms e CLS zero. SQL001/002 passaram em PostgreSQL local. No Supabase real, sete tabelas foram verificadas com RLS habilitado e chamadas anônimas a clinic_context/clinic_snapshot foram recusadas (401). Isso ainda não comprova isolamento pela API entre duas contas reais.
+
+PR #1 e CI remota em andamento. A primeira execução identificou Microsoft.Extensions.Validation 10.0.0 vulnerável e linhas vazias extras no diff; correções são exigidas antes da publicação. Nenhuma migração de dados reais ou validação física no iPad foi feita.
+
+## White label local — 09/12/2026
+
+Build e publish Release locais, formatação e 124 testes .NET passaram: 44 Domain, 3 Application e 77 componentes/regras. Os contratos de clínica/vínculo não substituem autorização no servidor; estes testes não comprovam isolamento Supabase.
+
+`branding-smoke.mjs` passou em Chromium e WebKit: salva nome/paleta/logo pela entrada normal de Configurações, reabre e recarrega, descarta rascunho, alterna modos, verifica quatro paletas e contraste em fundos semânticos, preserva PNG transparente e rejeita SVG/origem externa. Editor cabe em 768 px; bloqueio remove a marca privada da interface e o teste verifica ausência dos nomes no localStorage. Capturas em `TestResults/browser/branding-*.png`.
+
+`branding-pdf-tests.mjs` passou com jsPDF real: marca, cor, transparência, proporção, cabeçalho longo, paginação, restauração da marca padrão, hash dos bytes efetivamente salvos e download histórico byte a byte. Quatro PDFs renderizados e inspecionados em `TestResults/pdf`. 19 verificações estruturais de backup passaram.
+
+Regressões de documentos, usabilidade das 18 áreas em quatro larguras, infraestrutura, tour, atualização, interface e atendimento passaram nos dois motores. Interface/atendimento executados na orientação padrão; a matriz adicional paisagem da CI não foi repetida nesta rodada. Nomes esperados dos PDFs atualizados para refletir o nome configurável do aplicativo. A CI incorpora as suítes de marca e PDF; não foi executada remotamente nesta entrega. Validação física no iPad, contas de clínicas distintas, marca pública e piloto remoto permanecem pendentes.
+
 ## Incremento 0.6.0 — 01/12/2026
 
 83 testes .NET aprovados (14 Domain, 3 Application, 66 componentes/regras) e 19 verificações estruturais de backup. Novos testes cobrem busca por nome sem acentos, pontuação de telefone/CPF e exclusão de notas privadas da busca superior.

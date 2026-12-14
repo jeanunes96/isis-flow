@@ -2,6 +2,7 @@
   <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <ProjectReference Include="../IsisFlow.Infrastructure/IsisFlow.Infrastructure.csproj" />
     <ProjectReference Include="../IsisFlow.Application/IsisFlow.Application.csproj" />
   </ItemGroup>

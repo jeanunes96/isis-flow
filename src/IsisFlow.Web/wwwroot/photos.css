@@ -3,3 +3,4 @@
 .photo-comparison .photo-overlay { position: absolute; inset: 0; height: 100%; object-fit: contain; }
 .photo-open { padding: 0; border: 0; background: transparent; width: 100%; cursor: zoom-in; }
 .photo-zoom { max-height: 65vh; overflow: auto; }
+.photo-unavailable { display:flex; align-items:center; justify-content:center; padding:20px; min-height:160px; border:1px dashed var(--line); border-radius:10px; background:var(--background); color:var(--muted); text-align:center; font-size:13px; line-height:1.6; }

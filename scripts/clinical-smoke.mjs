@@ -134,7 +134,7 @@ try {
     await dialog().getByText(/Total/).filter({ hasText: /370,00/ }).waitFor();
     const quoteDownload = page.waitForEvent('download');
     await dialog().getByRole('button', { name: 'Imprimir / salvar PDF', exact: true }).click();
-    assert.equal((await quoteDownload).suggestedFilename(), 'isis-orcamento.pdf');
+    assert.equal((await quoteDownload).suggestedFilename(), 'isis-flow-orcamento.pdf');
     await select('Situação', 'Aprovado'); await save();
     await nav('Acompanhamento'); await page.getByText('Plano fictício', { exact: false }).waitFor();
     passed.push('Orçamento com quantidade, desconto, parcelas e conversão em plano');
