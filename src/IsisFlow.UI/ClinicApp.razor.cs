@@ -98,6 +98,8 @@ public partial class ClinicApp
             return sortOrder == "name" ? rows.OrderBy(RowName, StringComparer.CurrentCultureIgnoreCase) : rows.OrderByDescending(row => row.UpdatedAt);
         }
     }
+    private int searchCount = 25;
+    private void ResetSearchCount() => searchCount = 25;
     private void ClearFilters() { filter = statusFilter = financeCategory = financePatient = financeProcedure = ""; financePeriodEnabled = false; }
     private void QuickCreate(string store) { Navigate(Modules.All.Single(module => module.Store == store)); NewEntry(); }
     private void OpenUpcoming(ClinicEntry row) { Navigate(Modules.All.Single(module => module.Store == "Appointments")); Edit(row); }

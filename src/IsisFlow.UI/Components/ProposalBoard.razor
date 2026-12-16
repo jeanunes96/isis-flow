@@ -1,6 +1,6 @@
 @inject ClinicState State
 @{
-    var quotes = State.Rows("Quotes");
+    var quotes = Quotes;
     var won = quotes.Count(q=>q["status"]=="Aprovado");
     var closed = won + quotes.Count(q=>q["status"]=="Recusado");
 }
@@ -28,5 +28,6 @@
 }
 </div></section>
 @code {
+    [Parameter,EditorRequired] public List<ClinicEntry> Quotes {get;set;}=[];
     [Parameter] public EventCallback<ClinicEntry> Open {get;set;}
 }

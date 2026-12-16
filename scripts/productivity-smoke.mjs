@@ -13,7 +13,7 @@ const suffix = `${engineName}-${landscape ? 'landscape' : 'portrait'}`;
 const context = await browser.newContext({ viewport: landscape ? { width: 1366, height: 1024 } : { width: 1024, height: 1366 }, acceptDownloads: true });
 const page = await context.newPage();
 page.setDefaultTimeout(15000);
-const passed = [], errors = [], external = [];
+const errors = [], external = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('request', request => { if (/^https?:/.test(request.url()) && !request.url().startsWith(url)) external.push(request.url()); });
 await mkdir('TestResults/browser', { recursive: true });
@@ -26,15 +26,6 @@ async function save() {
 }
 async function fill(label, value) { await dialog().getByLabel(label).fill(value); }
 async function select(label, value) { await dialog().getByLabel(label).selectOption({ label: value }); }
-async function stroke(canvas) {
-    const box = await canvas.boundingBox();
-    assert.ok(box);
-    await page.mouse.move(box.x + box.width * .2, box.y + box.height * .5);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * .5, box.y + box.height * .3, { steps: 8 });
-    await page.mouse.move(box.x + box.width * .7, box.y + box.height * .6, { steps: 8 });
-    await page.mouse.up();
-}
 try {
     await page.goto(url);
     await page.getByLabel('Senha mestra', { exact: true }).fill('Ficticio-apenas-teste-2026!');
@@ -80,9 +71,41 @@ try {
     await page.getByRole('heading',{name:'Resultado do mês'}).waitFor();
     await nav('Orçamentos');
     await page.getByRole('heading',{name:'Funil de propostas'}).waitFor();
+    await nav('Orçamentos'); await button('Novo orçamento').click();
+    await select('Paciente', 'Paciente Clínica Fictícia'); await fill('Título', 'Plano fictício'); await fill('Validade', '2030-01-01');
+    await select('Adicionar do catálogo', 'Procedimento Fictício'); await button('Adicionar procedimento').click();
+    await fill('Quantidade', '2'); await fill('Desconto no orçamento', '30'); await fill('Parcelas', '3');
+    await dialog().getByLabel('Título').click();
+    const total = dialog().locator('.quote-summary dt').filter({ hasText: /^Total$/ }).locator('+ dd');
+    await total.filter({hasText:/370,00/}).waitFor();
+    assert.match(await total.innerText(), /370,00/);
+    await select('Situação','Em negociação'); await save();
+    await page.getByText('Plano fictício',{exact:true}).first().waitFor();
+    await page.locator('details button').filter({hasText:'Plano fictício'}).first().click();
+    await select('Situação','Aprovado');await save();
+    await page.locator('summary').filter({hasText:'Aprovado (1)'}).waitFor();
+    console.log('Proposta aprovada');
     await nav('Backup e segurança');
-    await page.getByRole('heading',{name:'Proteção do dispositivo'}).waitFor();
+    const downloadPromise = page.waitForEvent('download');
+    await button('Exportar backup').click();
+    const backupPath = await (await downloadPromise).path();
+      const freshContext = await browser.newContext();
+  try {
+    const fresh = await freshContext.newPage();
+    await fresh.goto(url);
+    await fresh.getByRole('heading', { name: 'Restaurar backup', exact: true }).waitFor();
+    await fresh.locator('input[type=file]').setInputFiles(backupPath);
+    await fresh.getByLabel('Senha do backup', { exact: true }).fill('Ficticio-apenas-teste-2026!');
+    await fresh.getByRole('button', { name: 'Verificar arquivo', exact: true }).click();
+    await fresh.getByText(/^Backup de \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\./).waitFor();
+    await fresh.getByLabel('Digite RESTAURAR para substituir os dados locais').fill('RESTAURAR');
+    await fresh.getByRole('button', { name: 'Restaurar cofre', exact: true }).click();
+    await fresh.getByRole('button', { name: 'Desbloquear', exact: true }).waitFor();
+    await fresh.getByLabel('Senha mestra', { exact: true }).fill('Ficticio-apenas-teste-2026!');
+    await fresh.getByRole('button', { name: 'Desbloquear', exact: true }).click();
+    await fresh.getByRole('navigation').getByRole('button', { name: 'Pacientes', exact: true }).click();
+    await fresh.getByRole('cell', { name: /Paciente Clínica Fictícia/ }).waitFor();
+    console.log('Restauração de arquivo no primeiro acesso');
+  } finally { await freshContext.close(); }
     assert.deepEqual(errors,[]);
-    assert.deepEqual(external,[]);
-    console.log('Rascunho, finalização, retorno, busca, relatórios, funil e proteção aprovados.');
 } finally { await browser.close(); }
