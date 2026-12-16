@@ -12,6 +12,7 @@ function handleReload(event) {
   const sender = new URL(event.source.url);
   if (sender.origin !== scope.origin || ![scope.pathname, scope.pathname + 'index.html'].includes(sender.pathname)) return;
   if (data.type === 'ISIS_STORE_RELOAD') {
+    if (reloads.has(data.id)) return;
     const entry = { data, expires: Date.now() + 20000, client: event.source.id };
     reloads.set(data.id, entry);
     setTimeout(() => { if (reloads.get(data.id) === entry) reloads.delete(data.id); }, 20000);
@@ -26,13 +27,16 @@ function handleReload(event) {
       event.ports[0]?.postMessage(null);
       return;
     }
-    reloads.delete(data.id);
-    event.ports[0].postMessage(entry.expires > Date.now() ? entry.data : null);
+    entry.client = event.source.id;
+    const payload = entry.data;
+    entry.data = null;
+    event.ports[0].postMessage(entry.expires > Date.now() ? payload : null);
   })());
 }
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(cacheName);
   await cache.addAll(assets.map(asset => new Request(asset.url, { integrity: asset.hash, cache: 'no-cache' })));
+  await self.skipWaiting();
 })()));
 self.addEventListener('activate', event => event.waitUntil((async () => {
   for (const name of await caches.keys()) if (name.startsWith('isis-flow-') && name !== cacheName) await caches.delete(name);

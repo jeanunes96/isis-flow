@@ -371,14 +371,16 @@ public partial class ClinicApp
         var related = State.Data.ToDictionary(pair => pair.Key, pair => pair.Value.Where(row => row["patient"] == patient.Id || (pair.Key == "Patients" && row.Id == patient.Id)).ToArray());
         if (await JS.InvokeAsync<bool>("confirm", "Exportar dados pessoais em arquivo sem criptografia para este dispositivo?")) await State.Vault.DownloadAsync("paciente.json", JsonSerializer.Serialize(related), "application/json");
     });
+    private bool IsBlocked(string id) => State.Rows("Appointments").Find(row => row.Id == id)?["status"] == "Bloqueado";
     private Task CancelAppointment(string id) => Run(async () =>
     {
-        if (!await JS.InvokeAsync<bool>("confirm", "Cancelar este agendamento e liberar o horário? O registro ficará no histórico."))
+        var blocked = IsBlocked(id);
+        if (!await JS.InvokeAsync<bool>("confirm", blocked ? "Remover este bloqueio e liberar o horário?" : "Cancelar este agendamento e liberar o horário? O registro ficará no histórico."))
             return;
 
         await State.CancelAppointmentAsync(id);
         CloseEditor();
-        message = "Agendamento cancelado. O horário está livre.";
+        message = blocked ? "Bloqueio removido. O horário está livre." : "Agendamento cancelado. O horário está livre.";
     });
 
     private Task StartAppointment(ClinicEntry appointment) => Run(async () =>

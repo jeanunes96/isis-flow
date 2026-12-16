@@ -3,7 +3,7 @@
 
 @{
     var dates = Dates.ToArray();
-    var appointments = State.Rows("Appointments")
+    var appointments = State.Rows("Appointments").Where(row => row["releasedBlock"] != "true" || row["status"] != "Cancelado")
         .Where(row => (status == "" || row["status"] == status) && (procedure == "" || row["procedure"] == procedure))
         .Select(row => (Row: row, Date: DateTime.TryParse(row["date"], out var date) ? (DateTime?)date : null))
         .Where(item => item.Date.HasValue && item.Date.Value.Date >= dates[0] && item.Date.Value.Date <= dates[^1])

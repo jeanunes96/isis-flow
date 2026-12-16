@@ -50,16 +50,17 @@ public sealed class ClinicState(IJSRuntime js)
     }
     public void Clear() => Data.Clear();
     public bool CanCancelAppointment(string id) =>
-        Rows("Appointments").Find(row => row.Id == id)?["status"] is "Agendado" or "Confirmado";
+        Rows("Appointments").Find(row => row.Id == id)?["status"] is "Agendado" or "Confirmado" or "Bloqueado";
 
     public async Task CancelAppointmentAsync(string id)
     {
         var appointment = Rows("Appointments").Find(row => row.Id == id);
         if (appointment?["status"] == "Cancelado") return;
         if (appointment is null || !CanCancelAppointment(id))
-            throw new DomainException("Só é possível cancelar agendamentos agendados ou confirmados.");
+            throw new DomainException("Só é possível liberar horários bloqueados, agendados ou confirmados.");
 
         var cancelled = appointment.Copy();
+        if (appointment["status"] == "Bloqueado") cancelled["releasedBlock"] = "true";
         cancelled["status"] = "Cancelado";
         await SaveAsync("Appointments", cancelled);
     }

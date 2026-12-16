@@ -23,12 +23,13 @@
 
     private async Task Monitor()
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         try
         {
             do
             {
                 var waiting = await JS.InvokeAsync<bool>("isisUpdates.status", cancellation.Token);
+                if (waiting && !Busy) await JS.InvokeVoidAsync("isisUpdates.apply", cancellation.Token);
                 if (waiting != available) { available = waiting; await InvokeAsync(StateHasChanged); }
             } while (await timer.WaitForNextTickAsync(cancellation.Token));
         }

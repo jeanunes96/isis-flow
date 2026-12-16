@@ -82,6 +82,8 @@ try {
   networkFailed=false;
   const retried=await page.evaluate(async()=>await(await import('./_content/IsisFlow.Infrastructure/account-bridge.js')).sync());assert.equal(retried.pending,0);assert.equal(snapshot.revision,3);
   await button('Bloquear').click();await enter(password,true);await page.locator('.app-shell').waitFor();
+  await page.reload();
+  await page.locator('.app-shell').waitFor();
   const requestsBefore=requests.length;
   const offlineCommit=await changePatient('Alteração fictícia em sessão offline');assert.equal(offlineCommit.pending,1);assert.equal(requests.length,requestsBefore);
   await page.getByTestId('account-sync-status').filter({hasText:'Cópia offline neste aparelho. 1 operações'}).waitFor();
@@ -99,8 +101,10 @@ try {
   await button('Bloquear').click();await enter(newPassword);await page.locator('.app-shell').waitFor();
   const tokenRequests = () => requests.filter(body => body?.password && body?.email).length;
   const loginsBeforeReload = tokenRequests();
-  await page.reload();
-  await page.locator('.app-shell').waitFor();
+  for (let reload = 0; reload < 3; reload++) {
+    await page.reload();
+    await page.locator('.app-shell').waitFor();
+  }
   assert.equal(tokenRequests(), loginsBeforeReload, 'Reload must not send the account password again');
   await button('Bloquear').click();
   await page.reload();

@@ -60,8 +60,10 @@ public sealed class ComponentTests : TestContext
         Assert.Contains("Paciente fictícia", component.Markup);
     }
 
-    [Fact]
-    public async Task CancellingKeepsTheAppointmentInHistoryAndReleasesItsSlot()
+    [Theory]
+    [InlineData("Confirmado")]
+    [InlineData("Bloqueado")]
+    public async Task CancellingKeepsTheAppointmentInHistoryAndReleasesItsSlot(string status)
     {
         var vault = JSInterop.SetupModule("./_content/IsisFlow.Infrastructure/account-bridge.js");
         var commit = vault.SetupVoid("commit", _ => true);
@@ -70,7 +72,7 @@ public sealed class ComponentTests : TestContext
         var appointment = new ClinicEntry();
         appointment["date"] = "2030-12-31T10:00";
         appointment["duration"] = "30";
-        appointment["status"] = "Confirmado";
+        appointment["status"] = status;
         appointment["notes"] = "Observação fictícia";
         state.Data["Appointments"] = [appointment];
         var replacement = appointment.Copy();
@@ -84,6 +86,7 @@ public sealed class ComponentTests : TestContext
         Assert.Equal(appointment.Id, cancelled.Id);
         Assert.Equal("Cancelado", cancelled["status"]);
         Assert.Equal(appointment["notes"], cancelled["notes"]);
+        Assert.Equal(status == "Bloqueado", cancelled["releasedBlock"] == "true");
         Assert.Single(commit.Invocations);
         Assert.False(state.CanCancelAppointment(appointment.Id));
         state.Validate("Appointments", replacement);

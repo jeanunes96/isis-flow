@@ -29,14 +29,17 @@ function enableReloadHandoff() {
     } catch { reloadId = undefined; }
 }
 
-globalThis.addEventListener?.('pagehide', event => {
+function offerReload(event) {
     const worker = globalThis.navigator?.serviceWorker?.controller;
     if (event.persisted || !worker || !reloadId || !repository || Date.now() - activity >= accountIdleMs) return;
     try {
         worker.postMessage({ type: 'ISIS_STORE_RELOAD', id: reloadId, activity, loginEmail,
             authentication: auth.handoff(), account: session.handoff() });
     } catch { /* If the browser cannot transfer the session, require login. */ }
-});
+}
+// Send before teardown, with pagehide as a fallback on mobile Safari.
+globalThis.addEventListener?.('beforeunload', offerReload);
+globalThis.addEventListener?.('pagehide', offerReload);
 
 async function takeReloadHandoff() {
     const id = sessionStorage.getItem(tabStorageKey);
@@ -46,7 +49,7 @@ async function takeReloadHandoff() {
     const channel = new MessageChannel();
     try {
         return await new Promise((resolve, reject) => {
-            const timeout = setTimeout(resolve, 1500, null);
+            const timeout = setTimeout(resolve, 5000, null);
             channel.port1.onmessage = event => {
                 clearTimeout(timeout);
                 resolve(event.data);
@@ -57,9 +60,18 @@ async function takeReloadHandoff() {
     } finally { channel.port1.close(); }
 }
 
+let incoming, claimed = false;
+export function prepareReload() {
+    if (claimed) return;
+    incoming ??= takeReloadHandoff().catch(() => null);
+}
 export async function resumeAccount() {
     try {
-        const saved = await takeReloadHandoff();
+        prepareReload();
+        claimed = true;
+        const transfer = incoming;
+        incoming = undefined;
+        const saved = await transfer;
         if (!saved || Date.now() - saved.activity >= accountIdleMs) return false;
         const stamp = epoch;
         activity = saved.activity;
