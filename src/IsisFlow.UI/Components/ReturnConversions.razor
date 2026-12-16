@@ -1,0 +1,19 @@
+@inject ClinicState State
+@{
+    var contacts = (Tasks ?? State.Rows("Tasks")).Where(x=>x["name"]=="Contato manual pelo WhatsApp" && x["status"]=="Concluída").ToArray();
+    var converted = State.Rows("Appointments").Where(a=>a["status"] is "Agendado" or "Confirmado" or "Em atendimento" or "Concluído" && contacts.Any(c=>c.Id==a["contactId"] && c["patient"]==a["patient"])).ToArray();
+    var received = State.Rows("FinancialTransactions").Where(f=>f["type"]=="Receita" && converted.Any(a=>a.Id==f["appointment"] && a["patient"]==f["patient"] && a["status"]=="Concluído")).Sum(f=>f.Number("paid"));
+}
+<p><strong>@converted.Length agendamentos vinculados</strong> · @received.ToString("C",CultureInfo.GetCultureInfo("pt-BR")) recebidos em atendimentos concluídos</p>
+<details><summary>Agendar a partir de um contato registrado</summary>
+@foreach(var contact in contacts.OrderByDescending(x=>x["date"]).Where(c=>!converted.Any(a=>a["contactId"]==c.Id) && State.Rows("Patients").Any(p=>p.Id==c["patient"] && p["status"]!="Arquivado" && p["contact"]=="Sim")).Take(20))
+{
+    <button @onclick="() => Book.InvokeAsync(contact)">@State.Name("Patients",contact["patient"]) · @DateLabel(contact["date"])</button>
+}
+@if(contacts.Length==0){<p>Registre um contato manual para vincular o agendamento.</p>}
+</details>
+@code {
+    [Parameter] public List<ClinicEntry>? Tasks {get;set;}
+    [Parameter] public EventCallback<ClinicEntry> Book {get;set;}
+    private static string DateLabel(string value) => DateTime.TryParse(value,out var day)?day.ToString("dd/MM/yyyy"):"";
+}

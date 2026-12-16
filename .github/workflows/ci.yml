@@ -133,6 +133,9 @@ jobs:
             BROWSER_ENGINE="$engine" node scripts/photos-evolution-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/followup-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/workspace-smoke.mjs
+            BROWSER_ENGINE="$engine" node scripts/productivity-smoke.mjs
+            CAPTURE_UI=1 BROWSER_ENGINE="$engine" node scripts/forms-smoke.mjs
+            BROWSER_ENGINE="$engine" node scripts/responsive-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/documents-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/infrastructure-smoke.mjs
             BROWSER_ENGINE="$engine" node scripts/tutorial-smoke.mjs

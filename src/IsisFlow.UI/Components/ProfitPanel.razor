@@ -1,0 +1,26 @@
+@inject ClinicState State
+@{
+    var today = DateOnly.FromDateTime(ClinicClock.Today);
+    var start = new DateOnly(today.Year,today.Month,1);
+    var goal = State.Profile?.Number("goal")??0;
+    var received = ClinicalMetrics.Calculate(State,start,today).Received;
+}
+<section class="panel">
+<h2>Resultado do mês</h2>
+<p>Recebimentos líquidos de taxas · <strong>@Money(received)</strong></p>
+@if(goal>0){<progress aria-label="Meta mensal" value="@Math.Clamp(received,0,goal).ToString(CultureInfo.InvariantCulture)" max="@goal.ToString(CultureInfo.InvariantCulture)"></progress><p>Meta @Money(goal) · faltam @Money(Math.Max(0,goal-received))</p>}
+else{<p>Defina a meta mensal em Configurações.</p>}
+<h3>Fluxo líquido previsto</h3>
+<p>Saldo a receber menos despesas em aberto com vencimento a partir de hoje. Exclui atrasados e saldo inicial.</p>
+<div class="actions">@foreach(var days in new[]{30,60,90}){<span class="badge">@days dias · @Money(Profitability.Forecast(State.Rows("FinancialTransactions"),today,days))</span>}</div>
+<h3>Margem de contribuição por procedimento</h3>
+<p>Atendimentos concluídos no mês. O cálculo desconta insumos, taxas registradas e outros custos variáveis do cadastro atual. Sem consumo registrado, usa o custo estimado do catálogo, ou zero se ausente.</p>
+@foreach(var result in Profitability.Rank(State,start,today))
+{
+    <article class="history-item"><strong>@result.Procedure · @Money(result.Contribution)</strong>
+    <p>Faturado @Money(result.Revenue) · Custos @Money(result.Costs) · @(result.Revenue>0?(result.Contribution/result.Revenue).ToString("P1"):"Sem faturamento") @(result.Estimated?"· inclui estimativa":"")</p></article>
+}
+</section>
+@code {
+    private static string Money(decimal value)=>value.ToString("C",CultureInfo.GetCultureInfo("pt-BR"));
+}

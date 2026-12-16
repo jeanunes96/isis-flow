@@ -48,12 +48,15 @@ try {
         await save();
     }
     const baseline = process.env.BASELINE === '1';
-    const sizes = [[390,844],[1366,768],[768,1024],[1024,768],[320,568],[844,390],[1280,720],[1440,900],[1920,1080]];
+    const sizes = [[412,915],[390,844],[1366,768],[768,1024],[1024,768],[320,568],[844,390],[1280,720],[1440,900],[1920,1080]];
     async function capture(screen) {
         for (const [width,height] of sizes) {
             await page.setViewportSize({width,height});
             await page.evaluate(() => window.scrollTo(0,0));
             await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+            assert.equal(await page.locator('main:visible').count(),1);
+            assert.equal(await page.locator('main h1:visible').count(),1);
+            assert.equal(await page.locator('main img:not([alt]):visible').count(),0);
             const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
             const top = Math.round((await page.locator(screen === 'home' ? '.upcoming-item' : '.calendar-appointment').first().boundingBox()).y);
             results.push({screen,width,height,overflow,top});

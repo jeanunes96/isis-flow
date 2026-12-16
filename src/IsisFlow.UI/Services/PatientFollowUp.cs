@@ -11,7 +11,7 @@ public static class PatientFollowUp
         && (Date(task["lastContact"]) is not { } last || last < today.AddDays(-7));
 
     public static IReadOnlyList<FollowUpOpportunity> Opportunities(IEnumerable<ClinicEntry> patients, IEnumerable<ClinicEntry> appointments,
-        IEnumerable<ClinicEntry> quotes, IEnumerable<ClinicEntry> tasks, DateOnly today, int inactivityDays = 90)
+        IEnumerable<ClinicEntry> quotes, IEnumerable<ClinicEntry> tasks, DateOnly today, int inactivityDays = 90, IEnumerable<ClinicEntry>? procedures = null)
     {
         var visits = appointments.ToArray();
         var reminders = tasks.ToArray();
@@ -24,12 +24,28 @@ public static class PatientFollowUp
                 && Date(t["date"]) is { } contact && contact >= today.AddDays(-7) && contact <= today);
             if (recentContact) continue;
             var upcoming = patientVisits.Any(a => a["status"] is "Agendado" or "Confirmado" or "Em atendimento" && Date(a["date"]) >= today);
-            var last = patientVisits.Where(a => a["status"] == "Concluído" && Date(a["date"]) is { } date && date <= today)
-                .OrderByDescending(a => Date(a["date"])).FirstOrDefault();
-            if (!upcoming && last is not null && Date(last["date"]) is { } completed && completed <= today.AddDays(-inactivityDays))
-                result.Add(new("return", last.Id, patient, completed, $"Último atendimento em {completed:dd/MM/yyyy}"));
-            foreach (var quote in quotes.Where(q => q["patient"] == patient.Id && q["status"] is "Pendente" or "Enviado"))
+            if (!upcoming)
             {
+                var visitsByProcedure = patientVisits.Where(a => a["status"] == "Concluído" && Date(a["date"]) <= today)
+                    .OrderByDescending(a => Date(a["date"])).DistinctBy(a => a["procedure"]).ToArray();
+                foreach (var last in visitsByProcedure)
+                {
+                    var procedure = procedures?.FirstOrDefault(x => x.Id == last["procedure"]);
+                    if (procedure?["status"] == "Inativo") continue;
+                    var completed = Date(last["date"])!.Value;
+                    var due = Date(last["return"]);
+                    if (due is null && int.TryParse(procedure?["returnDays"], out var days) && days is > 0 and <= 3650 && completed.Year < 9990)
+                        due = completed.AddDays(days);
+                    if (due is null && last != visitsByProcedure[0]) continue;
+                    if (due is null && completed > today.AddDays(-inactivityDays)) continue;
+                    due ??= completed.AddDays(inactivityDays);
+                    if (due <= today.AddDays(7))
+                        result.Add(new("return", last.Id, patient, due.Value, $"Retorno {procedure?["name"]} · {due:dd/MM/yyyy} · Último atendimento em {completed:dd/MM/yyyy}"));
+                }
+            }
+            foreach (var quote in quotes.Where(q => q["patient"] == patient.Id && q["status"] is "Pendente" or "Enviado" or "Em negociação"))
+            {
+                if (Date(quote["followDate"]) > today) continue;
                 if (Date(quote["validUntil"]) is not { } date || date < today) continue;
                 result.Add(new("quote", quote.Id, patient, date, $"Proposta aguardando resposta · válida até {date:dd/MM/yyyy}", quote.Number("total")));
             }

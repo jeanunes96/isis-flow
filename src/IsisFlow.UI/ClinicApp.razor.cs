@@ -98,6 +98,8 @@ public partial class ClinicApp
             return sortOrder == "name" ? rows.OrderBy(RowName, StringComparer.CurrentCultureIgnoreCase) : rows.OrderByDescending(row => row.UpdatedAt);
         }
     }
+    private int searchCount = 25;
+    private void ResetSearchCount() => searchCount = 25;
     private void ClearFilters() { filter = statusFilter = financeCategory = financePatient = financeProcedure = ""; financePeriodEnabled = false; }
     private void QuickCreate(string store) { Navigate(Modules.All.Single(module => module.Store == store)); NewEntry(); }
     private void OpenUpcoming(ClinicEntry row) { Navigate(Modules.All.Single(module => module.Store == "Appointments")); Edit(row); }
@@ -192,12 +194,12 @@ public partial class ClinicApp
     {
         accountMode = false; accessGeneration++;
         accountSyncStatus = "Conferindo a sincronização…"; accountSyncNeedsRefresh = false;
-        State.Clear(); unlocked = false; editing = patientHistory = stockBatch = documentTemplate = paymentEntry = quickPatient = contactPatient = null;
+        completedVisit = null; draftNotice = ""; State.Clear(); unlocked = false; editing = patientHistory = stockBatch = documentTemplate = paymentEntry = quickPatient = contactPatient = null;
         backupJson = backupPassword = backupPreview = restoreConfirmation = search = filter = password = confirmation = "";
         backupExported = false;
         return InvokeAsync(StateHasChanged);
     }
-    private void Navigate(ModuleSpec? module) { active = module; special = error = message = search = ""; ClearFilters(); sortOrder = "recent"; accountSyncNeedsRefresh = accountMode; }
+    private void Navigate(ModuleSpec? module) { completedVisit = null; draftNotice = ""; active = module; special = error = message = search = ""; ClearFilters(); sortOrder = "recent"; accountSyncNeedsRefresh = accountMode; }
     private async Task OpenSpecial(string page)
     {
         Navigate(null); special = page;
@@ -232,6 +234,26 @@ public partial class ClinicApp
         "Settings" => row["professional"],
         _ => row["category"]
     };
+    private ClinicEntry? completedVisit;
+    private string draftNotice = "";
+    private Task Checkpoint() => Run(async () =>
+    {
+        var draft = editing!.Copy();
+        draft["status"] = "Rascunho";
+        await State.SaveAsync("ClinicalRecords", draft);
+        draftNotice = $"Rascunho salvo às {ClinicClock.Now:HH:mm:ss}";
+    });
+    private void ScheduleReturn()
+    {
+        var visit = completedVisit!;
+        var appointment = State.Rows("Appointments").Single(x => x.Id == visit["appointment"]);
+        QuickCreate("Appointments");
+        editing!["patient"] = visit["patient"];
+        editing["procedure"] = appointment["procedure"];
+        editing["duration"] = appointment["duration"];
+        editing["date"] = DateTime.TryParse(visit["return"], out var date) ? date.ToString("yyyy-MM-dd") + "T09:00" : "";
+        editing["originVisit"] = visit.Id;
+    }
     private void NewEntry()
     {
         if (active?.Store == "Settings" && State.Profile is not null) { Edit(State.Profile); return; }
@@ -240,7 +262,7 @@ public partial class ClinicApp
         editing["date"] = active.Store == "Appointments" ? ClinicClock.Now.ToString("yyyy-MM-ddTHH:mm") : ClinicClock.Today.ToString("yyyy-MM-dd");
         editing["duration"] = "30"; editing["installments"] = "1"; editing["splitCount"] = "1"; editing["professional"] = State.Professional;
     }
-    private void Edit(ClinicEntry entry) { editing = entry.Copy(); rectifying = active?.Store == "ClinicalRecords" && entry["status"] == "Finalizado"; rectificationReason = ""; error = ""; }
+    private void Edit(ClinicEntry entry) { draftNotice = ""; editing = entry.Copy(); rectifying = active?.Store == "ClinicalRecords" && entry["status"] == "Finalizado"; rectificationReason = ""; error = ""; }
     private void CloseEditor() { editing = quickPatient = null; error = ""; }
     private Task SaveQuickPatient() => Run(async () =>
     {
@@ -292,15 +314,17 @@ public partial class ClinicApp
             var appointment = State.Rows("Appointments").SingleOrDefault(a => a.Id == row["appointment"]);
             if (appointment is not null)
             {
-                var completed = appointment.Copy(); completed["status"] = "Concluído";
+                var completed = appointment.Copy(); completed["return"] = row["return"]; completed["status"] = "Concluído";
                 changes.Add(new("Appointments", completed.Id, completed));
                 if (appointment.Number("amount") > 0 && !State.Rows("FinancialTransactions").Any(f => f["appointment"] == appointment.Id))
                 {
                     var charge = new ClinicEntry { Id = appointment.Id }; charge["appointment"] = appointment.Id; charge["patient"] = row["patient"]; charge["name"] = "Atendimento · " + State.Name("Procedures", appointment["procedure"]); charge["type"] = "Receita"; charge["amount"] = appointment["amount"]; charge["paid"] = "0"; charge["date"] = ClinicClock.Today.ToString("yyyy-MM-dd");
+                    charge["procedure"] = appointment["procedure"];
                     changes.Add(new("FinancialTransactions", charge.Id, charge));
                 }
             }
             await State.Vault.CommitAsync(changes); await State.LoadAsync();
+            completedVisit = appointment is null ? null : row;
         }
         else if (store == "Quotes" && row["status"] == "Aprovado")
         {
@@ -365,6 +389,10 @@ public partial class ClinicApp
         appointment = appointment.Copy(); appointment["status"] = "Em atendimento"; await State.SaveAsync("Appointments", appointment);
         Navigate(Modules.All.Single(m => m.Store == "ClinicalRecords")); NewEntry(); editing!.Id = appointment.Id; editing["patient"] = appointment["patient"]; editing["appointment"] = appointment.Id;
         editing["performedProcedure"] = State.Name("Procedures", appointment["procedure"]);
+        var procedure = State.Rows("Procedures").Find(x => x.Id == appointment["procedure"]);
+        editing["return"] = appointment["return"];
+        if (editing["return"] == "" && int.TryParse(procedure?["returnDays"], out var days) && days is > 0 and <= 3650)
+            editing["return"] = ClinicClock.Today.AddDays(days).ToString("yyyy-MM-dd");
     });
     private decimal StockBalance(string batchId) => State.Rows("InventoryMovements").Where(row => row["batch"] == batchId).Sum(row => row.Number("quantity"));
     private void MoveStock(ClinicEntry batch) { stockBatch = batch; stockChange = 0; stockReason = ""; stockType = "Ajuste"; }

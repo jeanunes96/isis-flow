@@ -73,7 +73,10 @@
                         <ClinicalAttachments Entry="row" ReadOnly="true" />
                         @foreach (var revision in State.Rows("ClinicalRecordRevisions").Where(r => r["recordId"] == row.Id).OrderBy(r => r.CreatedAt))
                         {
-                            <details class="clinical-disclosure"><summary>Versão anterior · @revision["reason"]</summary><p>@revision["evolution"]</p></details>
+                            <details class="clinical-disclosure"><summary>Versão anterior · @revision["reason"]</summary>@foreach(var field in Modules.All.Single(m=>m.Store=="ClinicalRecords").Fields.Where(f=>revision[f.Key]!=row[f.Key]))
+                            {
+                                <p><strong>@field.Label</strong></p><p>Anterior · @revision[field.Key]</p><p>Atual · @row[field.Key]</p>
+                            }</details>
                         }
                     }
                     else if (selected == "AnamnesisResponses")

@@ -3,7 +3,11 @@
 {
     var section = WorkspacePresentation.Section(Spec.Store, field.Key);
     @if(section != ""){<div class="form-section wide"><h3>@section</h3></div>}
-    <label class="@(field.Type == "textarea" ? "wide" : "")">@field.Label @(field.Required ? "*" : "")
+    @if(field.Type is "patient" or "procedure" && State.Rows(field.Type=="patient"?"Patients":"Procedures").Count>8 && !ReadOnlyIdentity)
+    {
+        <label>Filtrar @field.Label<input type="search" @oninput="e=>terms[field.Key]=e.Value?.ToString()??string.Empty" /></label>
+    }
+    <label id="visit-@field.Key" class="@(field.Type == "textarea" ? "wide" : "")">@field.Label @(field.Required ? "*" : "")
     @if (field.Type == "textarea") { <textarea rows="4" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty"></textarea> }
     else if (Spec.Store == "Patients" && field.Key == "cep")
     {
@@ -13,7 +17,7 @@
     else if (field.Type is "patient" or "procedure" or "product" or "supplier" or "consent")
     {
         var store = field.Type switch { "patient" => "Patients", "procedure" => "Procedures", "product" => "Products", "supplier" => "Suppliers", _ => "ConsentTemplates" };
-        <select aria-label="@field.Label" disabled="@(ReadOnlyIdentity && field.Key == "patient")" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty"><option value="">Selecionar</option>@foreach(var row in State.Rows(store).Where(r => ((field.Type == "consent" ? r["status"] == "Aprovado" : r["status"] is not "Arquivado" and not "Inativo") || r.Id == Entry[field.Key]))){<option value="@row.Id">@row["name"]</option>}</select>
+        <select aria-label="@field.Label" disabled="@(ReadOnlyIdentity && field.Key == "patient")" value="@Entry[field.Key]" @onchange="e => Entry[field.Key] = e.Value?.ToString() ?? string.Empty"><option value="">Selecionar</option>@foreach(var row in State.Rows(store).Where(r=>r.Id==Entry[field.Key] || WorkspacePresentation.PatientMatches(r,terms.GetValueOrDefault(field.Key,""))).Where(r => ((field.Type == "consent" ? r["status"] == "Aprovado" : r["status"] is not "Arquivado" and not "Inativo") || r.Id == Entry[field.Key]))){<option value="@row.Id">@row["name"]</option>}</select>
     }
     else if (field.Type == "select")
     {
@@ -42,6 +46,7 @@
     </div>
 }
 @code {
+    private readonly Dictionary<string,string> terms = new();
     [Parameter, EditorRequired] public ModuleSpec Spec { get; set; } = default!;
     [Parameter, EditorRequired] public ClinicEntry Entry { get; set; } = default!;
     [Parameter] public bool ReadOnlyIdentity { get; set; }

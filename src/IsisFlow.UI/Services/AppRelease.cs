@@ -9,9 +9,9 @@ public static class AppRelease
     public static DateOnly Date { get; } = DateOnly.ParseExact(Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(item => item.Key == "ReleaseDate").Value!, "yyyy-MM-dd");
     public static IReadOnlyList<string> Changes { get; } = Array.AsReadOnly(new[]
     {
-        "Os próximos atendimentos aparecem no início. Toque em um horário para abrir a ficha.",
-        "No celular, use Mais para acessar todos os módulos e Filtros da agenda para refinar a lista.",
-        "Ao fechar o histórico de uma paciente, a busca permanece disponível.",
-        "Formulários, documentos, fotos, orçamentos e relatórios se adaptam ao espaço da tela."
+        "Salve o rascunho durante o atendimento. Ao finalizar, registre o pagamento ou agende o retorno.",
+        "Confira as prioridades do dia e use Ctrl+K para buscar pacientes, procedimentos, horários e orçamentos.",
+        "Acompanhe propostas e retornos, consulte a previsão de caixa e veja a margem por procedimento.",
+        "Compare fotos com zoom conjunto e confira o espaço usado no dispositivo em Backup e segurança."
     });
 }

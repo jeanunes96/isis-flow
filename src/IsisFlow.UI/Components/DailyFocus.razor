@@ -1,0 +1,26 @@
+@inject ClinicState State
+@{
+    var today = DateOnly.FromDateTime(ClinicClock.Today);
+    var start = new DateOnly(today.Year,today.Month,1);
+    var previous = start.AddMonths(-1);
+    var overdue = State.Rows("FinancialTransactions").Where(x=>x["type"]=="Receita" && DateOnly.TryParse(x["date"],out var day) && day<today && x.Number("paid")<x.Number("amount")).ToArray();
+    var tasks = State.Rows("Tasks").Where(x=>x["status"]=="Pendente" && DateOnly.TryParse(x["date"],out var day) && day<=today).ToArray();
+    var stock = ClinicalMetrics.Inventory(State,today).Where(x=>x.Expiring).ToArray();
+    var current = ClinicalMetrics.Calculate(State,start,today).Received;
+    var prior = ClinicalMetrics.Calculate(State,previous,previous.AddDays(Math.Min(today.Day,DateTime.DaysInMonth(previous.Year,previous.Month))-1)).Received;
+}
+<section class="panel">
+<h2>Prioridades de hoje</h2>
+<p>Recebido líquido de taxas no mês <strong>@Money(current)</strong> · até o mesmo dia no mês anterior @Money(prior)</p>
+<div class="actions">
+<button @onclick='() => Go.InvokeAsync("Tasks")'>@tasks.Length tarefas a resolver</button>
+<button @onclick='() => Go.InvokeAsync("FinancialTransactions")'>@overdue.Length cobranças vencidas · @Money(overdue.Sum(x=>x.Number("amount")-x.Number("paid")))</button>
+<button @onclick='() => Go.InvokeAsync("ProductBatches")'>@stock.Length lotes vencidos ou a vencer em 30 dias</button>
+</div>
+@foreach(var task in tasks.OrderBy(x=>x["date"]).Take(3)){<p>@task["name"] · @State.Name("Patients",task["patient"])</p>}
+@foreach(var item in stock.OrderBy(x=>x.Expires).Take(3)){<p>@item.Product · lote @item.Lot · @item.Expires?.ToString("dd/MM/yyyy")</p>}
+</section>
+@code {
+    [Parameter] public EventCallback<string> Go {get;set;}
+    private static string Money(decimal amount)=>amount.ToString("C",CultureInfo.GetCultureInfo("pt-BR"));
+}

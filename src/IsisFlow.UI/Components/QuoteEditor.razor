@@ -7,11 +7,14 @@
     <label>Paciente *<select @bind='Entry["patient"]'><option value="">Selecionar</option>@foreach (var patient in State.Rows("Patients").Where(p => p["status"] != "Arquivado")){<option value="@patient.Id">@patient["name"]</option>}</select></label>
     <label>Título *<input @bind='Entry["name"]' /></label>
     <label>Validade *<input type="date" value='@Entry["validUntil"]' @onisischange='e => Entry["validUntil"] = e.Value?.ToString() ?? ""' /></label>
-    <label>Situação<select @bind='Entry["status"]'><option>Rascunho</option><option>Pendente</option><option>Enviado</option><option>Aprovado</option><option>Recusado</option></select></label>
+    <label>Situação<select @bind='Entry["status"]'><option>Rascunho</option><option>Pendente</option><option>Enviado</option><option>Em negociação</option><option>Aprovado</option><option>Recusado</option></select></label>
 </div>
 <section class="management-group">
 <h3>Procedimentos</h3>
 <div class="management-field-action">
+    <label>Data do envio<input type="date" value='@Entry["sentDate"]' @onchange='e=>Entry["sentDate"]=e.Value?.ToString()??""' /></label>
+    <label>Próximo contato<input type="date" value='@Entry["followDate"]' @onchange='e=>Entry["followDate"]=e.Value?.ToString()??""' /></label>
+    @if(Entry["status"]=="Recusado"){<label>Motivo da perda<input @bind='Entry["lossReason"]' /></label>}
     <label>Adicionar do catálogo<select @bind="selectedProcedure"><option value="">Selecionar procedimento</option>@foreach(var procedure in State.Rows("Procedures").Where(p => p["status"] != "Inativo")){<option value="@procedure.Id">@procedure["name"]</option>}</select></label>
     <button type="button" @onclick="AddLine" disabled="@(selectedProcedure == "")">Adicionar procedimento</button>
 </div>

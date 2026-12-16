@@ -1,0 +1,28 @@
+@inject ClinicState State
+@inject IJSRuntime JS
+<section class="panel">
+<h2>Proteção do dispositivo</h2>
+<p>Última cópia externa confirmada · @Last</p>
+<p>@State.Rows("Photos").Count fotos locais · aproximadamente @Mb(PhotoBytes) em imagens da galeria.</p>
+@if (capacity[1]>0)
+{
+    <progress max="@capacity[1]" value="@capacity[0]" aria-label="Espaço utilizado"></progress>
+    <p>@Mb(capacity[0]) usados de @Mb(capacity[1]) disponíveis para este site.</p>
+    @if(capacity[0] >= capacity[1]*0.8){<p role="alert">Pouco espaço disponível. Confira o backup antes de adicionar novas fotos.</p>}
+}
+else {<p>O navegador não informou o limite de armazenamento.</p>}
+<p>@(Account ? "Confira o estado da sincronização da conta no topo. As fotos permanecem neste dispositivo." : "Este cofre está em modo local.") Salve uma cópia criptografada em Arquivos e confira a data pelo botão Verificar arquivo. A verificação preserva o cofre atual.</p>
+</section>
+@code {
+    [Parameter] public string Last {get;set;}="";
+    [Parameter] public bool Account {get;set;}
+    private long[] capacity=[0,0];
+    private long PhotoBytes => State.Rows("Photos").Sum(x=>Math.Max(0L,x["image"].Length-x["image"].IndexOf(',')-1L)*3/4);
+    private static string Mb(long n) => (n/1048576m).ToString("N1",CultureInfo.GetCultureInfo("pt-BR"))+" MB";
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if(!first)return;
+        capacity=await JS.InvokeAsync<long[]>("isisCapacity");
+        StateHasChanged();
+    }
+}

@@ -22,6 +22,13 @@ try{
  await page.reload();await page.getByLabel('Senha mestra',{exact:true}).fill(password);await button('Desbloquear').click();
  await nav('Pacientes');await button('Histórico').click();await page.getByRole('heading',{name:'Evolução por atendimento'}).waitFor();assert.equal(await page.locator('.evolution-visit').count(),2);assert.equal(await page.locator('.evolution-pair').count(),1);
  await button('Fechar').click();await nav('Fotografias');await page.getByLabel('Paciente',{exact:true}).selectOption('patient');await page.getByLabel('Atendimento').selectOption('visit1');
+ await page.getByLabel('Zoom conjunto').fill('150');
+ await button('Apresentar comparação').click();
+ assert.equal(await page.locator('[aria-label="Apresentação das fotografias"] img').count(),2);
+ await button('Sair da apresentação').click();
+ await button('Ver sobreposição').click();
+ await page.getByLabel('Divisão da comparação').fill('35');
+ assert.equal(await page.locator('.clinical-photo-overlay img').count(),2);
  assert.equal(await button('Excluir fotografia').count(),2);page.once('dialog',d=>d.dismiss());await button('Excluir fotografia').first().click();assert.equal((await call(page,'getAll','Photos')).length,3);
  page.once('dialog',d=>d.accept());await button('Excluir fotografia').first().click();await page.getByText('Fotografia excluída. O registro da exclusão foi preservado.',{exact:true}).waitFor();assert.equal((await call(page,'getAll','Photos')).length,2);
  assert.ok((await call(page,'getAll','AuditEvents')).some(row=>row.fields.action==='Excluir fotografia'));

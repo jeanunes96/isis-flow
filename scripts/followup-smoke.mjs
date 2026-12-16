@@ -45,6 +45,10 @@ try {
     await page.getByText('Contato registrado no acompanhamento.',{exact:true}).waitFor();
     await button('Fechar').click();
     assert.equal(await button('Preparar mensagem').isDisabled(),true);
+    const booking = page.locator('summary').filter({hasText:'Agendar a partir'});
+    await booking.click();
+    await page.locator('details button').filter({hasText:'Paciente Fictícia Retorno'}).waitFor();
+    await booking.click();
     await button('Adiar 7 dias').click();
     await button('Concluir acompanhamento').click();
     await page.getByText('Nenhum acompanhamento programado.',{exact:true}).waitFor();
