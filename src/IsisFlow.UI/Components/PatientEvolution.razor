@@ -2,7 +2,13 @@
 
 <section class="patient-evolution">
     <h3>Evolução por atendimento</h3>
-    @foreach (var appointment in Appointments)
+    <div class="form-grid">
+        <label>Desde<input type="date" @bind="since" @bind:after="ResetPage" /></label>
+        <label>Até<input type="date" @bind="until" @bind:after="ResetPage" /></label>
+        <label>Procedimento<input type="search" @bind="filter" @bind:event="oninput" @bind:after="ResetPage" /></label>
+    </div>
+    @if(since>until){<p role="alert">Confira o intervalo de datas.</p>}
+    @foreach (var appointment in Appointments.Take(limit))
     {
         var photos = PhotoEvolution.ForAppointment(State.Rows("Photos"), PatientId, appointment.Id).ToArray();
         var pair = PhotoEvolution.Pair(photos);
@@ -23,6 +29,10 @@
                     <summary>Registro do atendimento · @record["status"]</summary>
                     <p class="evolution-notes">@record["evolution"]</p>
                 </details>
+            }
+            @foreach(var document in State.Rows("SignedDocuments").Concat(State.Rows("AnamnesisResponses")).Where(d=>d["appointment"]==appointment.Id && d["patient"]==PatientId))
+            {
+                <p>Documento vinculado · @document["name"]</p>
             }
             @if (pair.Before is not null && pair.After is not null)
             {
@@ -61,9 +71,10 @@
             @if (selected == appointment.Id) { <PhotosPanel @key="appointment.Id" PatientId="@PatientId" AppointmentId="@appointment.Id" /> }
         </article>
     }
+    @if(Appointments.Skip(limit).Any()){<button @onclick="()=>limit+=10">Carregar mais 10 atendimentos</button>}
     @if (!Appointments.Any())
     {
-        <div class="clinical-empty">Nenhum atendimento registrado. Cadastre o agendamento para organizar a evolução.</div>
+        <div class="clinical-empty">Nenhum atendimento encontrado para estes filtros.</div>
     }
     <details class="clinical-disclosure">
         <summary>Fotografias sem atendimento vinculado (@UnlinkedCount)</summary>
@@ -76,7 +87,11 @@
     [Parameter, EditorRequired] public string PatientId { get; set; } = "";
     private string? selected;
     private string previousPatient = "";
-    private IEnumerable<ClinicEntry> Appointments => State.Rows("Appointments").Where(row => row["patient"] == PatientId).OrderByDescending(row => row["date"]);
+    private int limit = 10;
+    private DateTime? since, until;
+    private string filter="";
+    private void ResetPage() => limit=10;
+    private IEnumerable<ClinicEntry> Appointments => State.Rows("Appointments").Where(row => row["patient"] == PatientId && WorkspacePresentation.Matches(State.Name("Procedures",row["procedure"]),filter) && DateTime.TryParse(row["date"],out var date) && (since==null || date.Date>=since) && (until==null || date.Date<=until)).OrderByDescending(row => row["date"]);
     private int UnlinkedCount => State.Rows("Photos").Count(row => row["patient"] == PatientId && row["appointment"] == "");
     protected override void OnParametersSet() { if (previousPatient != PatientId) { previousPatient = PatientId; selected = null; } }
     private static string DateLabel(string value) => DateTime.TryParse(value, out var date) ? date.ToString("dd/MM/yyyy HH:mm").Replace(" 00:00", "") : "Data não informada";

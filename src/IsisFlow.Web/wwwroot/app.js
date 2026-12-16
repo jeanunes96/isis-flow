@@ -1,3 +1,63 @@
+window.isisGuidedCamera = async (panel) => {
+  const dialog = panel.querySelector('dialog');
+  const video = dialog.querySelector('video');
+  let stream;
+  const stop = () => {
+    stream?.getTracks().forEach(track => track.stop());
+    video.srcObject = null;
+    watcher.disconnect();
+    document.removeEventListener('visibilitychange', hide);
+    dialog.querySelector('button').onclick = null;
+    if (dialog.open) dialog.close();
+  };
+  const hide = () => { if (document.hidden) stop(); };
+  const watcher = new MutationObserver(() => { if (!dialog.isConnected) stop(); });
+  watcher.observe(document.body, {childList:true,subtree:true});
+  document.addEventListener('visibilitychange',hide);
+  dialog.onclose = stop;
+  try {
+    dialog.querySelector('button').disabled = true;
+    dialog.showModal();
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    if (!dialog.isConnected || !dialog.open || document.hidden) { stop(); return; }
+    video.srcObject = stream;
+    await video.play();
+    const take = dialog.querySelector('button');
+    take.disabled = false;
+    take.onclick = async () => {
+      take.disabled = true;
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video,0,0);
+        const blob = await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.95));
+        if (!dialog.isConnected || !dialog.open || !blob) return;
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([blob],'captura.jpg',{type:'image/jpeg'}));
+        const input = panel.querySelector('input[capture]');
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+      } catch { window.alert('Use a opção Capturar com a câmera neste dispositivo.'); }
+      finally { stop(); }
+    };
+  } catch (error) { stop(); throw error; }
+};
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k' && !document.querySelector('[aria-modal=true]')) {
+    const input = document.getElementById('clinic-lookup');
+    if(input){e.preventDefault();input.focus();input.select();}
+  }
+});
+window.isisFocus = field => {
+  const el = document.getElementById('visit-' + field);
+  (el?.querySelector('input, select, textarea') ?? el)?.focus();
+  el?.scrollIntoView({block:'center'});
+};
+window.isisCapacity = async () => {
+  try { const s = await navigator.storage?.estimate(); return [s?.usage ?? 0,s?.quota ?? 0]; }
+  catch { return [0,0]; }
+};
 (() => {
   const drawings = new Map();
   let printBrand = { appName: 'ISIS Flow', clinicName: 'ISIS VITALITÉ' };

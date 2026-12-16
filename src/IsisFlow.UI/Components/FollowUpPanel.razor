@@ -5,6 +5,7 @@
     var pending = Pending.ToArray();
 }
 <section class="panel management-panel followup-overview">
+    <ReturnConversions Book="Book" />
     <header class="management-heading">
         <h2>Retornos e propostas</h2>
         <p class="muted">Confira a preferência da paciente antes de preparar uma mensagem. O envio pelo WhatsApp é manual.</p>
@@ -99,12 +100,13 @@
 </div>
 @if(contact is not null){<WhatsAppMessage @key="contact.Id" Patient="contact" Context="contactContext" FollowUpTask="contactTask" Recorded="StateHasChanged" Closed="() => contact = null" />}
 @code {
+    [Parameter] public EventCallback<ClinicEntry> Book {get;set;}
     private DateOnly Today => ClinicalMetrics.SaoPauloDate(DateTimeOffset.UtcNow);
     private string kind = "return", feedback = "", contactContext = "";
     private bool busy;
     private int inactivityDays = 90;
     private ClinicEntry? contact, contactTask;
-    private IReadOnlyList<FollowUpOpportunity> Opportunities => PatientFollowUp.Opportunities(State.Rows("Patients"), State.Rows("Appointments"), State.Rows("Quotes"), State.Rows("Tasks"), Today, inactivityDays);
+    private IReadOnlyList<FollowUpOpportunity> Opportunities => PatientFollowUp.Opportunities(State.Rows("Patients"), State.Rows("Appointments"), State.Rows("Quotes"), State.Rows("Tasks"), Today, inactivityDays, State.Rows("Procedures"));
     private IEnumerable<ClinicEntry> Pending => State.Rows("Tasks").Where(t => t["status"] == "Pendente" && t["followUpKind"] != "" && State.Rows("Patients").Any(p => p.Id == t["patient"] && p["status"] != "Arquivado" && p["contact"] == "Sim") && (t["followUpKind"] != "quote" || State.Rows("Quotes").Any(q => q.Id == t["sourceId"] && q["status"] is "Pendente" or "Enviado" && DateOnly.TryParse(q["validUntil"],out var expiry) && expiry >= Today))).OrderBy(t => t["date"]);
     private static string DateLabel(string value) => DateOnly.TryParse(value, out var date) ? date.ToString("dd/MM/yyyy") : "Não registrado";
     private IEnumerable<ClinicEntry> Birthdays => State.Rows("Patients").Where(row => row["status"] != "Arquivado" && DateOnly.TryParse(row["birth"], out var birth) && birth.Month == Today.Month);

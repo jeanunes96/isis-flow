@@ -7,6 +7,33 @@ namespace IsisFlow.Components.Tests;
 public sealed class ClinicalMetricsTests : TestContext
 {
     [Fact]
+    public void ForecastOnlyCountsUnpaidBalancesInWindow()
+    {
+        var sale = Entry(("type", "Receita"), ("date", "2026-02-01"), ("amount", "120"), ("paid", "20"));
+        var expense = Entry(("type", "Despesa"), ("date", "2026-02-28"), ("amount", "45"), ("paid", "5"));
+        var late = Entry(("type", "Receita"), ("date", "2026-01-31"), ("amount", "30"));
+        Assert.Equal(60, Profitability.Forecast([sale, expense, late], new(2026, 2, 1), 28));
+        Assert.Equal(100, Profitability.Forecast([sale, expense], new(2026, 2, 1), 27));
+    }
+
+    [Fact]
+    public void MarginOnlyIncludesCompletedVisitsAndChargesEachCostOnce()
+    {
+        var state = new ClinicState(JSInterop.JSRuntime);
+        var procedure = Entry(("cost", "25"), ("variableCost", "10"));
+        var visit = Entry(("status", "Concluído"), ("date", "2026-02-01"), ("procedure", procedure.Id));
+        state.Data["Procedures"] = [procedure];
+        state.Data["Appointments"] = [visit];
+        state.Data["FinancialTransactions"] = [Entry(("type", "Receita"), ("appointment", visit.Id), ("amount", "100"), ("fee", "3"))];
+        var date = new DateOnly(2026, 2, 1);
+        var result = Assert.Single(Profitability.Rank(state, date, date));
+        Assert.True(result.Estimated);
+        Assert.Equal(62, result.Contribution);
+        visit["status"] = "Cancelado";
+        Assert.Empty(Profitability.Rank(state, date, date));
+    }
+
+    [Fact]
     public void PaymentsUsePaymentDateInsteadOfInvoiceDueDate()
     {
         var state = new ClinicState(JSInterop.JSRuntime);

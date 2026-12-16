@@ -1,0 +1,39 @@
+@inject ClinicState State
+<section class="panel" aria-label="Etapas do atendimento">
+    <strong>@State.Name("Patients", Entry["patient"]) · @Name</strong>
+    <p>Confira as etapas antes de finalizar. Use os atalhos para ir aos campos.</p>
+    <progress max="5" value="@Steps.Count(s => s.Ready)" aria-label="Progresso do atendimento"></progress>
+    <div class="actions">
+        @foreach (var step in Steps)
+        {
+            <button @onclick="() => Jump(step.Field)">@(step.Ready ? "✓ " : "")@step.Title</button>
+        }
+    </div>
+    <small>As confirmações de anamnese e consentimento registram a conferência manual. Os documentos assinados ficam no histórico do paciente.</small>
+    <div class="actions">
+        <label><input id="visit-checkedHistory" type="checkbox" checked='@(Entry["checkedHistory"]=="Sim")' @onchange='e => Check("checkedHistory",e)' /> Anamnese conferida</label>
+        <label><input type="checkbox" checked='@(Entry["checkedConsent"]=="Sim")' @onchange='e => Check("checkedConsent",e)' /> Consentimento conferido</label>
+    </div>
+    <p>Ao finalizar, os insumos registrados saem do estoque. Valor previsto @Amount.ToString("C",CultureInfo.GetCultureInfo("pt-BR")).</p>
+    <button disabled="@Busy" @onclick="Save">Salvar rascunho e continuar</button>
+    <span role="status">@Notice</span>
+</section>
+@code {
+    [Inject] private IJSRuntime JS {get;set;} = default!;
+    [Parameter, EditorRequired] public ClinicEntry Entry {get;set;} = default!;
+    [Parameter] public bool Busy {get;set;}
+    [Parameter] public string Notice {get;set;} = "";
+    [Parameter] public EventCallback Save {get;set;}
+    private ClinicEntry? Appointment => State.Rows("Appointments").Find(x=>x.Id==Entry["appointment"]);
+    private string Name => Entry["performedProcedure"];
+    private decimal Amount => Appointment?.Number("amount") ?? 0;
+    private (string Title,string Field,bool Ready)[] Steps => [
+        ("Identificação","date",Entry["patient"]!="" && Entry["date"]!=""),
+        ("Conferências","checkedHistory",Entry["checkedHistory"]=="Sim" && Entry["checkedConsent"]=="Sim"),
+        ("Avaliação","assessment",Entry["assessment"].Trim()!=""),
+        ("Procedimento e fotos","evolution",Entry["evolution"].Trim()!=""),
+        ("Retorno","return",Entry["return"]!="")];
+    private void Check(string key,ChangeEventArgs e) => Entry[key] = e.Value is true ? "Sim" : "";
+    private ValueTask Focus(string field) => JS.InvokeVoidAsync("isisFocus",field);
+    private async Task Jump(string field) => await Focus(field);
+}

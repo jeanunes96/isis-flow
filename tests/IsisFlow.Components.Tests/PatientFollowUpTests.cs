@@ -14,6 +14,21 @@ public class PatientFollowUpTests
     }
 
     [Fact]
+    public void ExplicitReturnOverridesProcedureAndRespectsConsent()
+    {
+        var p = Row(("contact", "Sim"));
+        var procedure = Row(("returnDays", "14"));
+        var visit = Row(("patient", p.Id), ("procedure", procedure.Id), ("date", "2026-12-01"), ("status", "Concluído"));
+        var result = PatientFollowUp.Opportunities([p], [visit], [], [], Today, 90, [procedure]);
+        Assert.Equal(Today.AddDays(5), Assert.Single(result).Date);
+        visit["return"] = "2027-01-01";
+        Assert.Empty(PatientFollowUp.Opportunities([p], [visit], [], [], Today, 90, [procedure]));
+        visit["return"] = "2026-12-10";
+        p["contact"] = "Não";
+        Assert.Empty(PatientFollowUp.Opportunities([p], [visit], [], [], Today, 90, [procedure]));
+    }
+
+    [Fact]
     public void ReactivationRequiresAnOldCompletedVisitAndNoFutureBooking()
     {
         var patient = Row(("name", "Paciente fictícia"), ("contact", "Sim"));

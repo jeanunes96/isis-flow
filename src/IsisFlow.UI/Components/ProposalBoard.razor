@@ -1,0 +1,32 @@
+@inject ClinicState State
+@{
+    var quotes = State.Rows("Quotes");
+    var won = quotes.Count(q=>q["status"]=="Aprovado");
+    var closed = won + quotes.Count(q=>q["status"]=="Recusado");
+}
+<section class="panel">
+<h2>Funil de propostas</h2>
+<p>@won aprovações em @closed decisões · @(closed==0?"Sem taxa de conversão":((decimal)won/closed).ToString("P0"))</p>
+<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))">
+@foreach(var status in new[]{"Rascunho","Pendente","Enviado","Em negociação","Aprovado","Recusado"})
+{
+    var items=quotes.Where(q=>q["status"]==status).OrderBy(q=>q["validUntil"]).ToArray();
+    <details open="@(items.Length>0 && status is not "Recusado" and not "Aprovado")">
+    <summary>@status (@items.Length) <strong>@items.Sum(x=>x.Number("total")).ToString("C",CultureInfo.GetCultureInfo("pt-BR"))</strong></summary>
+    @foreach(var q in items)
+    {
+        <button style="display:grid;width:100%;margin-top:8px;overflow-wrap:anywhere;white-space:normal" @onclick="()=>Open.InvokeAsync(q)">
+            <strong>@q["name"]</strong><span>@State.Name("Patients",q["patient"])</span>
+            @if(status is "Recusado"){<small>@q["lossReason"]</small>}
+            else if(status!="Aprovado"){
+                @if(DateTime.TryParse(q["validUntil"],out var expiry)){<small>@(expiry.Date<ClinicClock.Today?"Vencido":"Validade") · @expiry.ToString("dd/MM/yyyy")</small>}
+                @if(DateTime.TryParse(q["followDate"],out var day)){<small>@(day.Date<=ClinicClock.Today?"Contatar":"Contato") · @day.ToString("dd/MM/yyyy")</small>}
+            }
+        </button>
+    }
+    </details>
+}
+</div></section>
+@code {
+    [Parameter] public EventCallback<ClinicEntry> Open {get;set;}
+}

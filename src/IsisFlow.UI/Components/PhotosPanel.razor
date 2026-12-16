@@ -1,7 +1,7 @@
 @inject ClinicState State
 @inject IJSRuntime JS
 
-<section class="panel clinical-photos">
+<section class="panel clinical-photos" @ref="panel">
     <section class="clinical-group">
         <h2>Adicionar fotografia</h2>
         <div class="form-grid clinical-fields">
@@ -24,6 +24,7 @@
             }
             <label>Classificação<select @bind="kind"><option>Antes</option><option>Depois</option><option>Retorno</option></select></label>
             <label>Data da fotografia<LocalDate @bind-Value="photoDate" /></label>
+            <label>Região fotografada<input @bind="region" maxlength="80" /></label>
             <label class="wide">Observações<textarea @bind="notes"></textarea></label>
         </div>
         <details class="clinical-disclosure">
@@ -33,6 +34,14 @@
                 <label>Maior dimensão<select @bind="maximumDimension"><option value="2400">2400 pixels</option><option value="1800">1800 pixels</option><option value="1200">1200 pixels</option></select></label>
             </div>
         </details>
+        <dialog aria-label="Câmera com guia" style="width:min(94vw,40rem);border:none;border-radius:18px">
+            <div style="position:relative">
+                <video muted playsinline style="display:block;width:100%;max-height:65vh"></video>
+                <div aria-hidden="true" style="position:absolute;inset:8% 20%;border:2px dashed white;border-radius:50%;box-shadow:0 0 0 1px #555"></div>
+            </div>
+            <div class="actions"><button disabled>Fotografar</button><form method="dialog"><button>Fechar câmera</button></form></div>
+        </dialog>
+        <button @onclick="Camera" disabled="@(busy || patientId.Length==0)">Câmera com guia de enquadramento</button>
         <div class="clinical-file-options">
             <label>Importar da galeria (JPEG ou PNG, até 12 MB)<InputFile OnChange="Import" accept="image/jpeg,image/png" disabled="@busy" /></label>
             <label>Capturar com a câmera<InputFile OnChange="Import" accept="image/jpeg,image/png" capture="environment" disabled="@busy" /></label>
@@ -41,6 +50,7 @@
         <p role="status" class="clinical-feedback">@message</p>
     </section>
 
+    <label>Filtrar região<input type="search" @bind="regionQuery" @bind:event="oninput" @bind:after="SelectPair" /></label>
     @if (Photos.Any())
     {
         <section class="clinical-group">
@@ -63,11 +73,24 @@
                 <div class="actions clinical-comparison-controls">
                     <button @onclick="() => slider = !slider">@(slider ? "Ver lado a lado" : "Ver sobreposição")</button>
                 </div>
+                <label class="clinical-range">Zoom conjunto · @scale%<input type="range" min="100" max="300" step="10" @bind="scale" @bind:event="oninput" /></label>
+                <button @onclick="()=>presenting=true">Apresentar comparação</button>
+                @if(presenting)
+                {
+                    <div class="modal-backdrop"><section class="modal" role="dialog" aria-label="Apresentação das fotografias" aria-modal="true" style="width:96vw;max-width:96vw">
+                    <button @onclick="()=>presenting=false">Sair da apresentação</button>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                    @foreach(var pic in new[]{Before,After})
+                    {
+                        <div><div style="overflow:hidden"><img src='@pic["image"]' alt='@pic["kind"]' style="width:100%;height:60dvh;object-fit:contain;transform:scale(@ScaleCss)" /></div><p>@Caption(pic)</p></div>
+                    }
+                    </div></section></div>
+                }
                 @if (slider)
                 {
-                    <div class="photo-comparison clinical-photo-overlay">
-                        <img src="@After["image"]" alt="Segunda fotografia" />
-                        <img class="photo-overlay" src="@Before["image"]" alt="Primeira fotografia" style="clip-path: inset(0 @(100 - split)% 0 0)" />
+                    <div class="photo-comparison clinical-photo-overlay" style="overflow:hidden">
+                        <img src="@After["image"]" alt="Segunda fotografia" style="transform:scale(@ScaleCss)" />
+                        <img class="photo-overlay" src="@Before["image"]" alt="Primeira fotografia" style="transform:scale(@ScaleCss);clip-path:inset(0 @ClipCss% 0 0)" />
                     </div>
                     <div class="clinical-comparison-captions"><span>@Caption(Before)</span><span>@Caption(After)</span></div>
                     <label class="clinical-range">Divisão da comparação<input type="range" min="0" max="100" @bind="split" @bind:event="oninput" /></label>
@@ -75,8 +98,8 @@
                 else
                 {
                     <div class="photo-grid clinical-photo-pair">
-                        <figure><img src="@Before["image"]" alt="Primeira fotografia" /><figcaption>@Caption(Before)</figcaption></figure>
-                        <figure><img src="@After["image"]" alt="Segunda fotografia" /><figcaption>@Caption(After)</figcaption></figure>
+                        <figure><div style="overflow:hidden"><img src="@Before["image"]" alt="Primeira fotografia" style="transform:scale(@ScaleCss)" /></div><figcaption>@Caption(Before)</figcaption></figure>
+                        <figure><div style="overflow:hidden"><img src="@After["image"]" alt="Segunda fotografia" style="transform:scale(@ScaleCss)" /></div><figcaption>@Caption(After)</figcaption></figure>
                     </div>
                 }
             }
@@ -139,9 +162,20 @@
     private DateTime photoDate = ClinicClock.Today;
     private decimal quality = 0.85m, zoom = 1;
     private int maximumDimension = 1800, split = 50;
-    private bool busy, slider;
+    private ElementReference panel;
+    private int scale=100;
+    private string ScaleCss => (scale/100m).ToString(CultureInfo.InvariantCulture);
+    private string ClipCss => (50m+(50-split)*100m/scale).ToString(CultureInfo.InvariantCulture);
+    private string region="",regionQuery="";
+    private bool busy, slider, presenting;
+    private async Task Camera()
+    {
+        error="";
+        try { await JS.InvokeVoidAsync("isisGuidedCamera",panel); }
+        catch(JSException){error="Não foi possível abrir o guia. Confira a permissão ou use Capturar com a câmera.";}
+    }
     private ClinicEntry? zoomed;
-    private IEnumerable<ClinicEntry> Photos => PhotoEvolution.ForAppointment(State.Rows("Photos"), patientId, appointmentId);
+    private IEnumerable<ClinicEntry> Photos => PhotoEvolution.ForAppointment(State.Rows("Photos"), patientId, appointmentId).Where(p=>WorkspacePresentation.Matches(p["region"],regionQuery));
     private ClinicEntry? Before => Photos.FirstOrDefault(p => p.Id == beforeId);
     private ClinicEntry? After => Photos.FirstOrDefault(p => p.Id == afterId);
     protected override void OnParametersSet()
@@ -152,10 +186,11 @@
         zoomed = null;
         SelectPair();
     }
-    private void ResetComparison() { appointmentId = ""; zoomed = null; SelectPair(); }
+    private void ResetComparison() { region=regionQuery=notes=""; appointmentId = ""; zoomed = null; SelectPair(); }
     private void SelectPair()
     {
         zoomed = null;
+        presenting=false; scale=100;
         var pair = PhotoEvolution.Pair(Photos);
         beforeId = pair.Before?.Id ?? "";
         afterId = pair.After?.Id ?? "";
@@ -181,7 +216,8 @@
         catch (Exception exception) { error = exception.Message; }
         finally { busy = false; }
     }
-    private static string Caption(ClinicEntry photo) => $"{photo["kind"]} · {(DateTime.TryParse(photo["date"], out var date) ? date.ToString("dd/MM/yyyy") : photo.CreatedAt.ToString("dd/MM/yyyy"))}";
+    private static string Caption(ClinicEntry photo) => string.IsNullOrEmpty(photo["region"]) ? BaseCaption(photo) : photo["region"]+" · "+BaseCaption(photo);
+    private static string BaseCaption(ClinicEntry photo) => $"{photo["kind"]} · {(DateTime.TryParse(photo["date"], out var date) ? date.ToString("dd/MM/yyyy") : photo.CreatedAt.ToString("dd/MM/yyyy"))}";
 
     private async Task Import(InputFileChangeEventArgs args)
     {
@@ -191,6 +227,7 @@
         var targetAppointment = appointmentId;
         var targetKind = kind;
         var targetDate = photoDate;
+        var targetRegion = region.Trim();
         var targetNotes = notes;
         try
         {
@@ -202,7 +239,7 @@
             var image = await JS.InvokeAsync<string>("isisPhotos.compress", source, quality, maximumDimension);
             var photo = new ClinicEntry();
             photo["patient"] = targetPatient; photo["appointment"] = targetAppointment; photo["kind"] = targetKind;
-            photo["date"] = targetDate.ToString("yyyy-MM-dd"); photo["notes"] = targetNotes; photo["image"] = image;
+            photo["date"] = targetDate.ToString("yyyy-MM-dd"); photo["region"] = targetRegion; photo["notes"] = targetNotes; photo["image"] = image;
             await State.SaveAsync("Photos", photo);
             SelectPair();
             message = "Fotografia criptografada e salva neste dispositivo.";
