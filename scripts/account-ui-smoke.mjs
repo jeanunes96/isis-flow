@@ -143,16 +143,24 @@ try {
   await page.reload();
   await page.getByRole('heading',{name:'Entrar com minha conta'}).waitFor();
   assert.equal(await page.locator('.app-shell').count(), 0);
-  await page.clock.install();
+  // Only offset Date.now. Playwright's full clock replaces Navigation Timing,
+  // which would hide the browser's real reload signal from the app.
+  const useTestClock = () => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + Number(sessionStorage.getItem('test-offset-ms') || 0);
+  };
+  await page.addInitScript(useTestClock);
+  await page.evaluate(useTestClock);
+  const advanceTo = minutes => page.evaluate(m => sessionStorage.setItem('test-offset-ms', String(m * 60000)), minutes);
   await enter(newPassword);await page.locator('.app-shell').waitFor();
-  await page.clock.fastForward(30 * 60 * 1000);
+  await advanceTo(30);
   await page.keyboard.press('Tab');
   await page.reload();
   await page.locator('.app-shell').waitFor();
-  await page.clock.fastForward(29 * 60 * 1000);
+  await advanceTo(59);
   await page.keyboard.press('Tab');
   assert.equal(await page.locator('.app-shell').count(), 1);
-  await page.clock.fastForward(60 * 1000);
+  await advanceTo(60);
   await page.getByRole('heading',{name:'Entrar com minha conta'}).waitFor();
   await page.reload();
   await page.getByRole('heading',{name:'Entrar com minha conta'}).waitFor();
