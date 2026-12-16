@@ -5,7 +5,7 @@
     var pending = Pending.ToArray();
 }
 <section class="panel management-panel followup-overview">
-    <ReturnConversions Tasks="Tasks" Book="Book" />
+    <ReturnConversions Tasks='State.Rows("Tasks")' Book="Book" />
     <header class="management-heading">
         <h2>Retornos e propostas</h2>
         <p class="muted">Confira a preferência da paciente antes de preparar uma mensagem. O envio pelo WhatsApp é manual.</p>
