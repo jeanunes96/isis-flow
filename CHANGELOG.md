@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 0.9.0 — 16/12/2026
+
+- Atendimento guiado com salvamento manual de rascunho, pagamento e agendamento de retorno.
+- Acompanhamento por procedimento, agendamentos vinculados a contatos e funil de orçamentos.
+- Prioridades do dia, busca ampliada, histórico com filtros e comparação de retificações.
+- Metas, projeção de caixa e margem de contribuição com identificação de custos estimados.
+- Indicadores de armazenamento, câmera com guia e comparação de fotos com zoom conjunto.
+- Testes de formulários, responsividade, retomada e restauração em perfil limpo.
+
 ## 0.8.0 — 14/12/2026
 
 - Interface adaptada a celular, iPad, notebook e desktop nas 18 áreas do sistema.
