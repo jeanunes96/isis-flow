@@ -13,6 +13,21 @@ function valid() {
 }
 let checks = 0;
 function check(name, run) { run(); checks++; console.log(`PASS ${name}`); }
+check('Released blocks need no patient or procedure, but normal appointments and supplied links remain validated', () => {
+    const tables = empty();
+    const fields = { date: '2026-12-16T10:00', duration: '30', status: 'Bloqueado' };
+    tables.Appointments.push(entry('block-1', fields));
+    validateClinicalRelations(tables);
+    fields.status = 'Cancelado';
+    assert.throws(() => validateClinicalRelations(tables));
+    fields.releasedBlock = 'true';
+    validateClinicalRelations(tables);
+    fields.patient = 'missing';
+    assert.throws(() => validateClinicalRelations(tables));
+    fields.patient = '';
+    fields.status = 'Agendado';
+    assert.throws(() => validateClinicalRelations(tables));
+});
 check('Empty tables accepted and unknown record formats rejected', () => {
     validateClinicalRelations(empty());
     const tables = empty(); tables.Patients.push({ id: 'opaque', name: 'Invalid' });

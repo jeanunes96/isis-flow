@@ -101,6 +101,39 @@ try {
   await button('Bloquear').click();await enter(newPassword);await page.locator('.app-shell').waitFor();
   const tokenRequests = () => requests.filter(body => body?.password && body?.email).length;
   const loginsBeforeReload = tokenRequests();
+  const agenda = page.getByRole('navigation').getByRole('button',{name:'Agenda',exact:true});
+  await agenda.click();
+  const day = await page.locator('.agenda-panel').getByLabel('Data',{exact:true}).inputValue();
+  const dialog = page.getByRole('dialog');
+  const slot = page.locator('.calendar-appointment').filter({hasText:'Horário bloqueado'});
+  async function createBlock() {
+    await button('Novo agendamento').click();
+    await page.getByLabel('Data e horário').fill(day+'T10:00');
+    await page.getByLabel('Situação',{exact:true}).selectOption('Bloqueado');
+    await button('Salvar').click();
+    await dialog.waitFor({state:'hidden'});
+    await slot.waitFor();
+  }
+  await createBlock();
+  await slot.click();
+  const remove = dialog.getByRole('button',{name:'Remover bloqueio',exact:true});
+  page.once('dialog', popup => popup.dismiss());
+  await remove.click();
+  assert.equal(await slot.count(),1);
+  page.once('dialog', popup => popup.accept());
+  await remove.click();
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await slot.count(),0);
+  await page.reload();
+  await agenda.click();
+  await page.locator('.records-panel .record-state').filter({hasText:'Cancelado'}).waitFor();
+  assert.equal(await slot.count(),0);
+  await createBlock();
+  await page.reload();
+  await agenda.click();
+  await slot.waitFor();
+  assert.equal(await slot.count(),1);
+  console.log('PASS account agenda: release without patient, reload and reuse the same slot');
   for (let reload = 0; reload < 3; reload++) {
     await page.reload();
     await page.locator('.app-shell').waitFor();
@@ -112,7 +145,12 @@ try {
   assert.equal(await page.locator('.app-shell').count(), 0);
   await page.clock.install();
   await enter(newPassword);await page.locator('.app-shell').waitFor();
-  await page.clock.fastForward(59 * 60 * 1000);
+  await page.clock.fastForward(30 * 60 * 1000);
+  await page.keyboard.press('Tab');
+  await page.reload();
+  await page.locator('.app-shell').waitFor();
+  await page.clock.fastForward(29 * 60 * 1000);
+  await page.keyboard.press('Tab');
   assert.equal(await page.locator('.app-shell').count(), 1);
   await page.clock.fastForward(60 * 1000);
   await page.getByRole('heading',{name:'Entrar com minha conta'}).waitFor();
@@ -120,5 +158,5 @@ try {
   await page.getByRole('heading',{name:'Entrar com minha conta'}).waitFor();
   const payload=JSON.stringify(requests);assert.ok(!payload.includes('Paciente Integração Fictícia'));assert.ok(!payload.includes(legacyPassword));assert.ok(!payload.includes(newPassword));assert.ok(!payload.includes(password));
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({engineName,passed:['Login and recovery confirmation','Non-destructive legacy import through UI','Offline access with real encrypted cache','Recovery and new password login','Same-tab reload, explicit lock and 60-minute inactivity limit','No plaintext clinical data or raw password transmitted']}));
+  console.log(JSON.stringify({engineName,passed:['Login and recovery confirmation','Non-destructive legacy import through UI','Offline access with real encrypted cache','Recovery and new password login','Same-tab reload, explicit lock and fixed 60-minute session across activity and reload','No plaintext clinical data or raw password transmitted']}));
 }catch(error){console.error({alerts:await page.getByRole('alert').allTextContents(),errors,remoteInitialized:!!snapshot,records:snapshot?.records.length});throw error;}finally{await browser.close();}

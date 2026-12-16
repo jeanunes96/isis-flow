@@ -79,7 +79,8 @@ export function validateClinicalRelations(tables) {
                     invalid(store, 'Os metadados de data são inválidos.');
             for (const [field, target] of Object.entries(commonReferences))
                 reference(store, field, target, fields[field], field === 'patient' && patientRequired.has(store));
-            if (store === 'Appointments' && fields.status !== 'Bloqueado') {
+            const releasedBlock = fields.status === 'Cancelado' && fields.releasedBlock === 'true';
+            if (store === 'Appointments' && fields.status !== 'Bloqueado' && !releasedBlock) {
                 reference(store, 'patient', 'Patients', fields.patient, true);
                 reference(store, 'procedure', 'Procedures', fields.procedure, true);
             }

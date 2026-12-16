@@ -9,7 +9,7 @@ public static class AppRelease
     public static DateOnly Date { get; } = DateOnly.ParseExact(Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(item => item.Key == "ReleaseDate").Value!, "yyyy-MM-dd");
     public static IReadOnlyList<string> Changes { get; } = Array.AsReadOnly(new[]
     {
-        "Remova bloqueios pela agenda. A conta permanece aberta ao recarregar a mesma aba durante a sessão ativa.",
+        "Remova bloqueios sem informar paciente ou procedimento e reutilize o horário. A sessão dura uma hora a partir do login, inclusive ao recarregar a mesma aba.",
         "Salve o rascunho durante o atendimento. Ao finalizar, registre o pagamento ou agende o retorno.",
         "Confira as prioridades do dia e use Ctrl+K para buscar pacientes, procedimentos, horários e orçamentos.",
         "Acompanhe propostas e retornos, consulte a previsão de caixa e veja a margem por procedimento.",

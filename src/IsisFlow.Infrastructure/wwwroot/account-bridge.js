@@ -7,20 +7,20 @@ import { openAccountCache } from './account-cache.js';
 import { accountDevice } from './account-devices.js';
 
 const auth = createAccountAuth(accountConfig), session = createAccountSession(auth,accountConfig);
-const accountIdleMs = 60 * 60 * 1000;
+const sessionLifetimeMs = 60 * 60 * 1000;
 const tabStorageKey = 'isis-flow-reload-id';
-let repository, source, activity=Date.now(), epoch=0, pendingAccess=false, loginEmail='', syncFailed=false;
+let repository, source, startedAt=Date.now(), epoch=0, pendingAccess=false, loginEmail='', syncFailed=false;
 let reloadId;
 const accountChanged=()=>globalThis.dispatchEvent?.(new CustomEvent('isis-account-status-changed'));
 function check(stamp) {if(stamp!==epoch)throw new Error('A conta foi bloqueada. Entre novamente.');}
-function checkIdle() {
-    if ((repository || pendingAccess) && Date.now() - activity >= accountIdleMs) lock();
+function checkExpiry() {
+    if ((repository || pendingAccess) && Date.now() - startedAt >= sessionLifetimeMs) lock();
 }
-const touch=()=>{checkIdle();activity=Date.now();};
-for (const event of ['pointerdown','keydown']) globalThis.addEventListener?.(event,touch,{passive:true});
-globalThis.addEventListener?.('pageshow', checkIdle);
-globalThis.document?.addEventListener('visibilitychange', checkIdle);
-setInterval(checkIdle, 1000);
+const startSession=()=>{startedAt=Date.now();};
+for (const event of ['pointerdown','keydown']) globalThis.addEventListener?.(event,checkExpiry,{passive:true});
+globalThis.addEventListener?.('pageshow', checkExpiry);
+globalThis.document?.addEventListener('visibilitychange', checkExpiry);
+setInterval(checkExpiry, 1000);
 
 function enableReloadHandoff() {
     try {
@@ -31,9 +31,9 @@ function enableReloadHandoff() {
 
 function offerReload(event) {
     const worker = globalThis.navigator?.serviceWorker?.controller;
-    if (event.persisted || !worker || !reloadId || !repository || Date.now() - activity >= accountIdleMs) return;
+    if (event.persisted || !worker || !reloadId || !repository || Date.now() - startedAt >= sessionLifetimeMs) return;
     try {
-        worker.postMessage({ type: 'ISIS_STORE_RELOAD', id: reloadId, activity, loginEmail,
+        worker.postMessage({ type: 'ISIS_STORE_RELOAD', id: reloadId, startedAt, activity: startedAt, loginEmail,
             authentication: auth.handoff(), account: session.handoff() });
     } catch { /* If the browser cannot transfer the session, require login. */ }
 }
@@ -72,12 +72,16 @@ export async function resumeAccount() {
         const transfer = incoming;
         incoming = undefined;
         const saved = await transfer;
-        if (!saved || Date.now() - saved.activity >= accountIdleMs) return false;
+        if (!saved) return false;
+        // Version 0.9.1 transfers the last activity timestamp on its first update.
+        const start = saved.startedAt ?? saved.activity;
+        if (!Number.isFinite(start) || start > Date.now() || Date.now() - start >= sessionLifetimeMs) return false;
         const stamp = epoch;
-        activity = saved.activity;
+        startedAt = start;
         loginEmail = saved.loginEmail;
-        if (!saved.account.offline) auth.resume(saved.authentication);
-        session.resume(saved.account);
+        const offline = saved.account.offline || globalThis.navigator?.onLine === false;
+        if (!offline) auth.resume(saved.authentication);
+        session.resume({ ...saved.account, offline });
         pendingAccess = true;
         await ready(stamp, false);
         return Boolean(repository);
@@ -87,21 +91,21 @@ export async function resumeAccount() {
     }
 }
 export async function signIn(email,password) {
-    clear(false); const stamp=epoch; pendingAccess=true;touch();loginEmail=email;
+    clear(false); const stamp=epoch; pendingAccess=true;startSession();loginEmail=email;
     await auth.signIn(email,password);
     const opened=await session.open(password);
     check(stamp);
     if(!opened.needsRecoveryConfirmation) await ready(stamp);
     return opened;
 }
-async function ready(stamp=epoch, refreshActivity=true) {
+async function ready(stamp=epoch, newLogin=true) {
     const next=createAccountRepository({auth,session,config:accountConfig});
-    try {await next.open();check(stamp);if(!session.identity()?.offline)await accountDevice(accountConfig.project,loginEmail,session.identity());check(stamp);repository=next;pendingAccess=false;if(refreshActivity)touch();else checkIdle();if(repository)enableReloadHandoff();}
+    try {await next.open();check(stamp);if(!session.identity()?.offline)await accountDevice(accountConfig.project,loginEmail,session.identity());check(stamp);repository=next;pendingAccess=false;if(newLogin)startSession();checkExpiry();check(stamp);enableReloadHandoff();}
     catch(error){next.close();throw error;}
 }
 export async function confirmRecovery(code) {const stamp=epoch;await session.confirmRecoveryCode(code);check(stamp);await ready(stamp);}
 export async function signInOffline(email,password) {
-    clear(false);const stamp=epoch;pendingAccess=true;touch();
+    clear(false);const stamp=epoch;pendingAccess=true;startSession();
     const device=await accountDevice(accountConfig.project,email);check(stamp);
     if(!device)throw new Error('Entre com internet neste aparelho antes de usar o acesso offline.');
     const cache=await openAccountCache(accountConfig.project,device.owner,()=>stamp===epoch,device.clinic);
@@ -109,7 +113,7 @@ export async function signInOffline(email,password) {
     check(stamp);await session.openOffline(password,{...state,owner:device.owner,clinic:device.clinic,vault:device.vault});check(stamp);await ready(stamp);
 }
 export async function recover(email,password,code,newPassword) {
-    clear(false);const stamp=epoch;pendingAccess=true;touch();loginEmail=email;await auth.signIn(email,password);check(stamp);await session.recover(code,newPassword);check(stamp);await ready(stamp);
+    clear(false);const stamp=epoch;pendingAccess=true;startSession();loginEmail=email;await auth.signIn(email,password);check(stamp);await session.recover(code,newPassword);check(stamp);await ready(stamp);
 }
 export async function changePassword(oldPassword,newPassword) {await session.passwordChange(oldPassword,newPassword);await repository.sync();}
 export async function accountStatus() {return repository ? {active:true,syncFailed,...await repository.status()} : {active:false,pending:0};}
