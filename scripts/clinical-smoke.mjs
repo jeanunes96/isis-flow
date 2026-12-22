@@ -260,6 +260,14 @@ try {
     await button('Marcar no mapa facial').first().click();
     await page.locator('#mapping-editor').waitFor({state:'visible'});
     assert.ok(await page.getByLabel('Fundo do mapa').inputValue());
+    page.once('dialog',popup=>popup.accept());
+    await page.locator('#map-photo-file').setInputFiles({name:'face-teste.png',mimeType:'image/png',buffer:image});
+    await page.getByText('Foto pronta. Toque no rosto para marcar.',{exact:true}).waitFor();
+    await page.locator('#mapping-editor').click({position:{x:190,y:140}});
+    assert.equal(await page.evaluate(()=>window.isisMapping.read().geometry.length),1);
+    await button('Salvar mapa').click();
+    await page.getByRole('status').filter({ hasText: 'Mapa salvo' }).waitFor();
+    passed.push('Importação direta no mapa e gravação com marcação');
     passed.push('Lote de fotos, marcação sobre foto, downloads PNG e PDF e atalho da galeria');
 
     assert.deepEqual(errors, []); assert.deepEqual(external, []);

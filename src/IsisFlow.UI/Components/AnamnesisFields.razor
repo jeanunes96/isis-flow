@@ -1,6 +1,10 @@
 <div class="anamnesis-answers">
 @foreach (var question in Questions)
 {
+    @if (Guided && question.Label == "Se sim, especifique" && Answers.GetValueOrDefault(PreviousId(question)) != "Sim")
+    {
+        continue;
+    }
     @if (question.Type == "info")
     { <section class="question-info"><h3>@question.Label</h3><p>@question.Help</p></section> }
     else
@@ -31,13 +35,26 @@
     [Parameter, EditorRequired] public IReadOnlyList<AnamnesisQuestion> Questions { get; set; } = [];
     [Parameter, EditorRequired] public Dictionary<string, string> Answers { get; set; } = new();
     [Parameter, EditorRequired] public Dictionary<string, string> Details { get; set; } = new();
+    [Parameter] public bool Guided { get; set; }
+    private static string PreviousId(AnamnesisQuestion question) => $"iv{int.Parse(question.Id[2..]) - 1}";
+    private static bool Exclusive(string option) => option is "Nenhuma conhecida" or "Nunca realizei" or "Nunca" or "Nenhum" or "Nunca fiz toxina" or "Nunca tive" or "Não";
+
     private bool Selected(AnamnesisQuestion question, string choice) =>
         Answers.GetValueOrDefault(question.Id, "").Split('\n').Contains(choice);
     private void Toggle(AnamnesisQuestion question, string choice)
     {
-        if (question.Type != "multi") { Change(question.Id, choice); return; }
+        if (question.Type != "multi")
+        {
+            Change(question.Id, choice);
+            if (Guided && choice != "Sim")
+            {
+                var next = Questions.FirstOrDefault(item => item.Label == "Se sim, especifique" && PreviousId(item) == question.Id);
+                if (next is not null) Answers[next.Id] = "";
+            }
+            return;
+        }
         var selected = DocumentContent.Choices(question).Where(option =>
-            option == choice ? !Selected(question, option) : Selected(question, option));
+            option == choice ? !Selected(question, option) : Selected(question, option) && (!Guided || (!Exclusive(choice) && !Exclusive(option))));
         Change(question.Id, string.Join("\n", selected));
     }
     private void Change(string id, string value) { Answers[id] = value; if(value != "Sim") Details[id] = ""; }

@@ -8,16 +8,20 @@
             <section class="clinical-group">
                 <h2>Configurar mapa facial</h2>
                 <div class="form-grid clinical-fields">
-                    <label>Paciente<select aria-label="Paciente" @bind="patientId" @bind:after="ChangePatient" disabled="@prepared">
+                    <label>Paciente<select aria-label="Paciente" @bind="patientId" @bind:after="ChangePatient" disabled="@(prepared || importing)">
                         <option value="">Selecionar</option>
                         @foreach (var row in State.Rows("Patients")) { <option value="@row.Id">@row["name"]</option> }
                     </select></label>
-                    <label>Atendimento<select @bind="appointmentId">
+                    <label class="wide">Importar foto para marcar
+                        <InputFile id="map-photo-file" accept="image/*" disabled="@(patientId == "" || importing || saving)" OnChange="ImportMapPhoto" />
+                        <small>@(patientId == "" ? "Selecione a paciente para escolher a foto." : "A foto será salva em Fotografias e aberta para marcação. Até 12 MB.")</small>
+                    </label>
+                    <label>Atendimento<select @bind="appointmentId" disabled="@importing">
                         <option value="">Planejamento independente</option>
                         @foreach (var row in State.Rows("Appointments").Where(r => r["patient"] == patientId)) { <option value="@row.Id">@row["date"]</option> }
                     </select></label>
-                    <label>Vista<select @bind="view" disabled="@prepared"><option>Frontal</option><option>Perfil esquerdo</option><option>Perfil direito</option></select></label>
-                    <label>Fundo do mapa<select @bind="photoId" disabled="@prepared">
+                    <label>Vista<select @bind="view" disabled="@(prepared || importing)"><option>Frontal</option><option>Perfil esquerdo</option><option>Perfil direito</option></select></label>
+                    <label>Fundo do mapa<select @bind="photoId" disabled="@(prepared || importing)">
                         <option value="">Ilustração facial</option>
                         @foreach (var photo in State.Rows("Photos").Where(row => row["patient"] == patientId).OrderByDescending(row => row["date"])) { <option value="@photo.Id">@photo["kind"] · @photo["date"]</option> }
                     </select></label>
@@ -26,7 +30,7 @@
                     <label class="wide">Observações do mapa<textarea @bind="notes"></textarea></label>
                 </div>
                 <div class="actions">
-                    <button class="@(!prepared ? "primary" : null)" @onclick="Prepare">Iniciar novo mapa</button>
+                    <button class="@(!prepared ? "primary" : null)" @onclick="Prepare" disabled="@importing">Iniciar novo mapa</button>
                     <button @onclick="CloseMap" disabled="@(!prepared)">Encerrar mapa</button>
                 </div>
             </section>
@@ -116,7 +120,41 @@
     private string patientId = "", appointmentId = "", view = "Frontal", product = "", lot = "", notes = "";
     private string mode = "point", color = "#9a4960", pointNote = "", error = "", message = "";
     private decimal units;
-    private bool prepared, saving;
+    private bool prepared, saving, importing;
+    private async Task ImportMapPhoto(InputFileChangeEventArgs args)
+    {
+        if (importing || saving || patientId == "") return;
+        error = message = "";
+        if (args.File.Size is <= 0 or > 12582912) { error = "Escolha uma fotografia de até 12 MB."; return; }
+        if (prepared && !await JS.InvokeAsync<bool>("confirm", "Trocar de foto? As marcações não salvas serão descartadas.")) return;
+        importing = true;
+        var patient = patientId;
+        var appointment = appointmentId;
+        try
+        {
+            message = "Abrindo a foto…";
+            var image = await JS.InvokeAsync<string>("isisPhotos.mapPhoto");
+            var photo = new ClinicEntry();
+            photo["patient"] = patient;
+            photo["appointment"] = appointment;
+            photo["image"] = image;
+            photo["region"] = "Face";
+            photo["date"] = ClinicClock.Today.ToString("yyyy-MM-dd");
+            photo["kind"] = "Mapa facial";
+            message = "Salvando a foto…";
+            await State.SavePhotosAsync([photo]);
+            prepared = false;
+            photoId = photo.Id;
+            await Prepare();
+            message = prepared ? "Foto pronta. Toque no rosto para marcar." : "";
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or IOException)
+        {
+            error = message == "Abrindo a foto…" ? "Não foi possível ler a imagem. Tente JPEG ou PNG de até 12 MB." : "Não foi possível salvar a foto. Confira o espaço disponível.";
+            message = "";
+        }
+        finally { importing = false; }
+    }
     [Parameter] public string InitialPhotoId { get; set; } = "";
     private string photoId = "";
     protected override async Task OnAfterRenderAsync(bool firstRender)

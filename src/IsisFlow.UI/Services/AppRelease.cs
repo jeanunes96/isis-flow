@@ -9,6 +9,7 @@ public static class AppRelease
     public static DateOnly Date { get; } = DateOnly.ParseExact(Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(item => item.Key == "ReleaseDate").Value!, "yyyy-MM-dd");
     public static IReadOnlyList<string> Changes { get; } = Array.AsReadOnly(new[]
     {
+        "Avance por seções na ficha facial e importe uma foto diretamente na tela do mapa para marcar.",
         "Preencha e assine a anamnese facial diretamente em Anamneses ou no histórico da paciente.",
         "Personalize a anamnese facial e o consentimento para toxina botulínica tipo A da ISIS VITALITÉ.",
         "Importe até 10 fotos por vez, marque sobre a foto e baixe o mapa em PNG ou PDF.",

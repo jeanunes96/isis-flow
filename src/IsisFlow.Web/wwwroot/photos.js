@@ -1,4 +1,17 @@
 window.isisPhotos = {
+  async mapPhoto() {
+    const input = document.getElementById('map-photo-file');
+    const file = input?.files?.[0];
+    if (!file || file.size < 1 || file.size > 12582912 || !/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type))
+      throw new Error('Formato ou tamanho inválido.');
+    const url = URL.createObjectURL(file);
+    try {
+      return await window.isisPhotos.compress(url, 0.85, 1800);
+    } finally {
+      URL.revokeObjectURL(url);
+      input.value = '';
+    }
+  },
   async compress(source, quality, maximumDimension) {
     if (![1200, 1800, 2400].includes(maximumDimension) || quality < 0.5 || quality > 1) throw new Error('Configuração de fotografia inválida.');
     const image = await new Promise((resolve, reject) => {

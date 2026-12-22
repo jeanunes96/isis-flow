@@ -200,8 +200,23 @@ try {
   await dialog().getByLabel('Data de nascimento',{exact:true}).fill('1992-05-02');
   await dialog().getByLabel('WhatsApp',{exact:true}).fill('41999999999');
   const requiredChoices = dialog().locator('.answer-question').filter({has:page.locator('[aria-label="Obrigatória"]')}).filter({has:page.locator('.answer-choices')});
-  assert.equal(await requiredChoices.count(),15);
-  for (const group of await requiredChoices.all()) await group.getByRole('button').first().click();
+  let filled=0;
+  for (let step=0;step<12;step++) {
+    await page.waitForFunction(i=>document.querySelector('.intake-steps select')?.value===String(i),step);
+    if(step===1){
+      const prior=dialog().locator('.answer-question').filter({hasText:'Já tratou anteriormente'});
+      await prior.getByRole('button',{name:'Sim',exact:true}).click();
+      await dialog().getByLabel('Se sim, especifique',{exact:true}).waitFor();
+      await prior.getByRole('button',{name:'Não',exact:true}).click();
+      await dialog().getByLabel('Se sim, especifique',{exact:true}).waitFor({state:'hidden'});
+    }
+    for (const group of await requiredChoices.all()) {
+      await group.getByRole('button').first().click();
+      filled++;
+    }
+    if(step<11)await button('Próxima seção').click();
+  }
+  assert.equal(filled,15);
   await button('Revisar conteúdo para assinatura').click();
   await dialog().locator('.document-preview').waitFor();
   assert.equal(await button('Finalizar documento assinado').isDisabled(),true);

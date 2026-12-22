@@ -9,9 +9,11 @@
         <button @onclick="Cancel" disabled="@saving">Fechar</button>
     </div>
     <HelpGuide Context="signing" ShowTour="false" />
-    <div class="document-stage" @key="prepared">
+    <div class="document-stage" @key="StageKey">
         @if (!prepared)
         {
+            @if (!facial || step == 0)
+            {
             <div class="document-participants">
                 <div><label for="document-patient">Paciente</label>
                     <select id="document-patient" @onchange="SelectPatient" disabled="@(facial && InitialPatient != "")">
@@ -24,13 +26,29 @@
                 </div>
                 <label>Profissional responsável<input @bind="professional" /></label>
             </div>
+            }
+            @if (facial && patientId != "")
+            {
+                <div class="intake-steps">
+                    <label>Etapa @(step + 1) de @sections.Count
+                        <select aria-label="Ir para seção" value="@step" @onchange="Jump">
+                            @for (var i = 0; i < sections.Count; i++)
+                            {
+                                <option value="@i" selected="@(i == step)">@sections[i][0].Label</option>
+                            }
+                        </select>
+                    </label>
+                    <progress max="@sections.Count" value="@(step + 1)" aria-label="Progresso da anamnese"></progress>
+                    @if (step > 0) { <strong>@answers["iv2"]</strong> }
+                </div>
+            }
             @if (facial && patientId == "")
             {
                 <p>Selecione uma paciente para abrir a ficha facial e completar os dados do cadastro.</p>
             }
             else if (IsAnamnesis)
             {
-                <AnamnesisFields Questions="questions" Answers="answers" Details="details" />
+                <AnamnesisFields Questions="@(facial ? sections[step] : questions)" Answers="answers" Details="details" Guided="facial" />
             }
             else
             {
@@ -77,7 +95,18 @@
         <div class="actions">
             @if (!prepared)
             {
-                <button class="primary" @onclick="Prepare">Revisar conteúdo para assinatura</button>
+                @if (facial && step > 0)
+                {
+                    <button @onclick="() => MoveTo(step - 1)">Voltar</button>
+                }
+                @if (facial && step < sections.Count - 1)
+                {
+                    <button class="primary" @onclick="NextSection" disabled="@(patientId == "")">Próxima seção</button>
+                }
+                else
+                {
+                    <button class="primary" @onclick="Prepare">Revisar conteúdo para assinatura</button>
+                }
             }
             else
             {
@@ -97,6 +126,29 @@
     private bool prepared, initializeSignatures, saving, facial, reviewed;
     private List<AnamnesisQuestion> questions = [];
     private Dictionary<string, string> answers = new(), details = new();
+    private readonly List<List<AnamnesisQuestion>> sections = [];
+    private int step;
+    private int StageKey => prepared ? -1 : step;
+
+    private void MoveTo(int target)
+    {
+        if (target < 0 || target >= sections.Count) return;
+        error = "";
+        step = target;
+    }
+
+    private void Jump(ChangeEventArgs change)
+    {
+        if (int.TryParse(change.Value?.ToString(), out var target)) MoveTo(target);
+    }
+
+    private void NextSection()
+    {
+        var missing = sections[step].Find(question => !DocumentContent.ValidAnswer(question, answers[question.Id]));
+        if (missing is not null) { error = $"Confira o campo “{missing.Label}”."; return; }
+        MoveTo(step + 1);
+    }
+
     private bool IsAnamnesis => Template["questions"] != "";
 
     protected override void OnInitialized()
@@ -106,6 +158,14 @@
         professional = State.Rows("Settings").FirstOrDefault(row => row["professional"] != "")?["professional"] ?? "Carla Isis";
         questions = DocumentContent.ParseQuestions(Template["questions"]);
         facial = StandardTemplates.IsFacialIntake(Template);
+        if (facial)
+        {
+            foreach (var question in questions)
+            {
+                if (question.Type == "info" && question.Label.Contains(" | ")) sections.Add([]);
+                sections[^1].Add(question);
+            }
+        }
         ResetAnswers();
     }
 
@@ -158,6 +218,7 @@
         if (!facial && Template["status"] != "Aprovado") { error = "O modelo deve ser aprovado pela profissional."; return; }
         if (IsAnamnesis && questions.Find(question => !DocumentContent.ValidAnswer(question, answers.GetValueOrDefault(question.Id, ""))) is { } missing)
         {
+            if (facial) MoveTo(sections.FindIndex(section => section.Contains(missing)));
             error = facial ? $"Responda às perguntas obrigatórias. Confira o campo “{missing.Label}”." : "Responda às perguntas obrigatórias. Use Não informado quando aplicável.";
             return;
         }
@@ -167,7 +228,8 @@
             return;
         }
         patientName = patient["name"]; patientCpf = patient["cpf"];
-        var source = IsAnamnesis ? DocumentContent.AnswerText(questions, answers, details) : body;
+        var visible = facial ? questions.Where(q => q.Type == "info" || !string.IsNullOrWhiteSpace(answers[q.Id])) : questions;
+        var source = IsAnamnesis ? DocumentContent.AnswerText(visible, answers, details) : body;
         var today = ClinicClock.Today;
         var culture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
         resolvedBody = IsAnamnesis ? source : DocumentContent.Resolve(source, new Dictionary<string, string>
