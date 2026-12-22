@@ -53,7 +53,35 @@
       if (!state) throw new Error('Inicie o mapa primeiro.');
       return { view: state.view, geometry: clone(state.marks), total: Math.round(state.marks.reduce((sum, mark) => sum + mark.units, 0) * 100) / 100, image: state.canvas.toDataURL('image/png') };
     },
-    exportPng() { if (!state) return; const link = document.createElement('a'); link.download = 'isis-mapa-facial.png'; link.href = state.canvas.toDataURL('image/png'); link.click(); },
+    download(pdf, saved, patient, product, lot, notes, total, clinic) {
+      const map = saved ? { image: saved, total } : window.isisMapping.read();
+      let file;
+      if (pdf) {
+        const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
+        doc.setFontSize(15);
+        doc.setTextColor('#9a4960');
+        doc.text('Mapa facial', 16, 19);
+        doc.addImage(map.image, 'PNG', 21, 26, 168, 196);
+        doc.setFontSize(11);
+        doc.setTextColor('#333333');
+        let y = 233;
+        for (const line of doc.splitTextToSize([clinic, patient, 'Produto: ' + product + '   Lote: ' + lot, 'Total: ' + map.total, notes].join('\n'), 178)) {
+          if (y > 281) { doc.addPage(); y = 19; }
+          doc.text(line, 16, y);
+          y += 6;
+        }
+        file = doc.output('blob');
+      } else {
+        const bytes = atob(map.image.split(',')[1]);
+        file = new Blob([Uint8Array.from(bytes, ch => ch.charCodeAt(0))], { type: 'image/png' });
+      }
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = 'isis-mapa-facial.' + (pdf ? 'pdf' : 'png');
+      document.body.append(link);
+      try { link.click(); }
+      finally { link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 60000); }
+    },
     clear() {
       if (!state) return;
       const { canvas } = state;

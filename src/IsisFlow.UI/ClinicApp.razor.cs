@@ -192,6 +192,7 @@ public partial class ClinicApp
     [JSInvokable]
     public Task VaultLocked()
     {
+        mapPhotoId = "";
         accountMode = false; accessGeneration++;
         accountSyncStatus = "Conferindo a sincronização…"; accountSyncNeedsRefresh = false;
         completedVisit = null; draftNotice = ""; State.Clear(); unlocked = false; editing = patientHistory = stockBatch = documentTemplate = paymentEntry = quickPatient = contactPatient = null;
@@ -199,7 +200,13 @@ public partial class ClinicApp
         backupExported = false;
         return InvokeAsync(StateHasChanged);
     }
-    private void Navigate(ModuleSpec? module) { completedVisit = null; draftNotice = ""; active = module; special = error = message = search = ""; ClearFilters(); sortOrder = "recent"; accountSyncNeedsRefresh = accountMode; }
+    private string mapPhotoId = "";
+    private async Task MapPhoto(ClinicEntry photo)
+    {
+        await OpenSpecial("mapping");
+        mapPhotoId = photo.Id;
+    }
+    private void Navigate(ModuleSpec? module) { mapPhotoId = ""; completedVisit = null; draftNotice = ""; active = module; special = error = message = search = ""; ClearFilters(); sortOrder = "recent"; accountSyncNeedsRefresh = accountMode; }
     private async Task OpenSpecial(string page)
     {
         Navigate(null); special = page;

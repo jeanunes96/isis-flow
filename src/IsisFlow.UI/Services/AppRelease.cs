@@ -9,6 +9,9 @@ public static class AppRelease
     public static DateOnly Date { get; } = DateOnly.ParseExact(Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(item => item.Key == "ReleaseDate").Value!, "yyyy-MM-dd");
     public static IReadOnlyList<string> Changes { get; } = Array.AsReadOnly(new[]
     {
+        "Personalize a anamnese facial e o consentimento para toxina botulínica tipo A da ISIS VITALITÉ.",
+        "Importe até 10 fotos por vez, marque sobre a foto e baixe o mapa em PNG ou PDF.",
+        "Selecione vários procedimentos do catálogo ou adicione itens avulsos no orçamento.",
         "Remova bloqueios sem informar paciente ou procedimento e reutilize o horário. A sessão dura uma hora a partir do login, inclusive ao recarregar a mesma aba.",
         "Salve o rascunho durante o atendimento. Ao finalizar, registre o pagamento ou agende o retorno.",
         "Confira as prioridades do dia e use Ctrl+K para buscar pacientes, procedimentos, horários e orçamentos.",

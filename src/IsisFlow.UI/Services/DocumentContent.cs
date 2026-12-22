@@ -12,7 +12,8 @@ public static class DocumentContent
         ["boolean"] = "Sim ou não com detalhes",
         ["date"] = "Data",
         ["number"] = "Número",
-        ["choice"] = "Múltipla escolha",
+        ["choice"] = "Escolha única",
+        ["multi"] = "Marcar várias opções",
         ["satisfaction"] = "Satisfação",
         ["quality"] = "Qualidade",
         ["size"] = "Tamanho",
@@ -26,7 +27,7 @@ public static class DocumentContent
 
     public static string[] Choices(AnamnesisQuestion question) => question.Type switch
     {
-        "choice" => question.Options ?? [],
+        "choice" or "multi" => question.Options ?? [],
         "yesno" or "boolean" => ["Não", "Sim", "Não informado"],
         "satisfaction" => ["Muito insatisfeita", "Insatisfeita", "Neutra", "Satisfeita", "Muito satisfeita"],
         "quality" => ["Muito ruim", "Ruim", "Regular", "Boa", "Muito boa"],
@@ -44,6 +45,7 @@ public static class DocumentContent
         if (question.Type == "info") return true;
         if (string.IsNullOrWhiteSpace(value)) return !question.Required;
         var choices = Choices(question);
+        if (question.Type == "multi") return value.Split('\n').All(option => choices.Contains(option, StringComparer.Ordinal));
         if (choices.Length > 0) return choices.Contains(value, StringComparer.Ordinal);
         return question.Type switch
         {

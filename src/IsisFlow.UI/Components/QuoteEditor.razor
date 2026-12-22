@@ -16,7 +16,21 @@
     <label>Próximo contato<input type="date" value='@Entry["followDate"]' @onchange='e=>Entry["followDate"]=e.Value?.ToString()??""' /></label>
     @if(Entry["status"]=="Recusado"){<label>Motivo da perda<input @bind='Entry["lossReason"]' /></label>}
     <label>Adicionar do catálogo<select @bind="selectedProcedure"><option value="">Selecionar procedimento</option>@foreach(var procedure in State.Rows("Procedures").Where(p => p["status"] != "Inativo")){<option value="@procedure.Id">@procedure["name"]</option>}</select></label>
-    <button type="button" @onclick="AddLine" disabled="@(selectedProcedure == "")">Adicionar procedimento</button>
+    <button type="button" @onclick="AddLine" disabled="@(selectedProcedure == "" || lines.Count >= 100)">Adicionar procedimento</button>
+</div>
+<details class="clinical-disclosure">
+    <summary>Selecionar vários procedimentos</summary>
+    <div class="form-grid management-fields">
+        @foreach (var item in State.Rows("Procedures").Where(row => row["status"] != "Inativo").OrderBy(row => row["name"]))
+        {
+            <label class="inline-checkbox" @key="item.Id"><input type="checkbox" checked="@selected.Contains(item.Id)" @onchange="args => SelectItem(item.Id, args.Value is true)" />@item["name"] · @Format(item.Number("price"))</label>
+        }
+    </div>
+    <button type="button" disabled="@(selected.Count == 0 || lines.Count + selected.Count > 100)" @onclick="AddSelected">Incluir selecionados (@selected.Count)</button>
+</details>
+<div class="actions">
+    <button type="button" disabled="@(lines.Count >= 100)" @onclick="AddManual">Adicionar item avulso</button>
+    <span role="status">@lines.Count de 100 itens no orçamento</span>
 </div>
 @foreach (var line in lines)
 {
@@ -71,6 +85,8 @@
     {
         if (ReferenceEquals(loaded, Entry)) return;
         loaded = Entry;
+        selected.Clear();
+        selectedProcedure = "";
         lines = QuoteCalculation.Read(Entry);
         discount = Entry.Number("discount");
         installments = int.TryParse(Entry["installments"], out var count) && count > 0 ? count : 1;
@@ -78,6 +94,25 @@
         Update();
     }
 
+    private readonly HashSet<string> selected = [];
+    private void SelectItem(string id, bool include)
+    {
+        if (include) selected.Add(id);
+        else selected.Remove(id);
+    }
+    private void AddManual()
+    {
+        lines.Add(new QuoteLine());
+        Update();
+    }
+    private void AddSelected()
+    {
+        foreach (var procedure in State.Rows("Procedures").Where(row => selected.Contains(row.Id) && row["status"] != "Inativo"))
+            lines.Add(new QuoteLine { ProcedureId = procedure.Id, Name = procedure["name"], UnitPrice = procedure.Number("price") });
+        selected.Clear();
+        selectedProcedure = "";
+        Update();
+    }
     private void AddLine()
     {
         var procedure = State.Rows("Procedures").Single(row => row.Id == selectedProcedure);

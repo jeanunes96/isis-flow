@@ -92,11 +92,11 @@ else if(special == "backup")
 }
 else if(special == "photos")
 {
-    <PhotosPanel />
+    <PhotosPanel MarkPhoto="MapPhoto" />
 }
 else if(special == "mapping")
 {
-    <MappingPanel />
+    <MappingPanel InitialPhotoId="@mapPhotoId" />
 }
 else if(special == "plans")
 {<TreatmentPlansPanel />}

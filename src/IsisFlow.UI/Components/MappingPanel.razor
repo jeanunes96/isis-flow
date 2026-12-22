@@ -59,7 +59,7 @@
             @if (prepared)
             {
                 <p class="muted">As unidades e posições são registradas pela profissional. Selecione uma marcação para corrigir suas unidades ou observações.</p>
-                <div class="actions"><button class="primary" @onclick="Save" disabled="@saving">Salvar mapa</button><button @onclick="ExportPng">Exportar PNG</button><button @onclick="ExportPdf">Imprimir / salvar PDF</button></div>
+                <div class="actions"><button class="primary" @onclick="Save" disabled="@saving">Salvar mapa</button><button @onclick="() => Export(false)">Exportar PNG</button><button @onclick="() => Export(true)">Imprimir / salvar PDF</button></div>
             }
             else
             {
@@ -89,6 +89,13 @@
                         {
                             <p class="muted">A foto usada como fundo não está neste aparelho. Restaure-a antes de abrir uma cópia.</p>
                         }
+                        @if (row["image"] != "")
+                        {
+                            <div class="actions">
+                                <button @onclick="() => Export(false, row)">Baixar PNG</button>
+                                <button @onclick="() => Export(true, row)">Baixar PDF</button>
+                            </div>
+                        }
                         <button disabled="@MissingPhoto(row["photo"])" @onclick="() => Load(row)">Abrir cópia para novo registro</button>
                     </figcaption>
                 </figure>
@@ -101,7 +108,7 @@
 {
     <details class="clinical-disclosure clinical-mapping-photos">
         <summary>Fotografias do paciente</summary>
-        <PhotosPanel @key="patientId" PatientId="@patientId" AppointmentId="@appointmentId" />
+        <PhotosPanel MarkPhoto="UsePhoto" @key="patientId" PatientId="@patientId" AppointmentId="@appointmentId" />
     </details>
 }
 
@@ -110,7 +117,25 @@
     private string mode = "point", color = "#9a4960", pointNote = "", error = "", message = "";
     private decimal units;
     private bool prepared, saving;
+    [Parameter] public string InitialPhotoId { get; set; } = "";
     private string photoId = "";
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && InitialPhotoId != "" && State.Rows("Photos").Find(row => row.Id == InitialPhotoId) is { } photo)
+        {
+            await UsePhoto(photo);
+            StateHasChanged();
+        }
+    }
+    private async Task UsePhoto(ClinicEntry photo)
+    {
+        if (prepared && !await JS.InvokeAsync<bool>("confirm", "Trocar a foto e descartar as marcações ainda não salvas?")) return;
+        prepared = false;
+        patientId = photo["patient"];
+        appointmentId = photo["appointment"];
+        photoId = photo.Id;
+        await Prepare();
+    }
     private string? PhotoSource => State.Rows("Photos").FirstOrDefault(row => row.Id == photoId && row["patient"] == patientId)?["image"];
     private bool MissingPhoto(string id) => id != "" && string.IsNullOrEmpty(State.Rows("Photos").FirstOrDefault(row => row.Id == id && row["patient"] == patientId)?["image"]);
     private void ChangePatient() => appointmentId = photoId = "";
@@ -127,8 +152,13 @@
         if (patientId == "") { error = "Selecione o paciente antes de iniciar o mapa."; return; }
         if (MissingPhoto(photoId)) { error = "A fotografia selecionada está somente no aparelho de origem. Restaure o arquivo local antes de usá-la no mapa."; return; }
         if (prepared && !await JS.InvokeAsync<bool>("confirm", "Iniciar um novo mapa e descartar as marcações ainda não salvas?")) return;
-        await JS.InvokeVoidAsync("isisMapping.prepare", "mapping-editor", view, null, PhotoSource);
-        prepared = true; await Configure();
+        try
+        {
+            await JS.InvokeVoidAsync("isisMapping.prepare", "mapping-editor", view, null, PhotoSource);
+            prepared = true;
+            await Configure();
+        }
+        catch (JSException) { error = "Não foi possível abrir a foto. Escolha outra imagem e tente novamente."; }
     }
     private Task Undo() => JS.InvokeVoidAsync("isisMapping.undo").AsTask();
     private Task Redo() => JS.InvokeVoidAsync("isisMapping.redo").AsTask();
@@ -166,10 +196,14 @@
         catch (Exception exception) { error = exception.Message; }
         finally { saving = false; }
     }
-    private Task ExportPng() => JS.InvokeVoidAsync("isisMapping.exportPng").AsTask();
-    private async Task ExportPdf()
+    private async Task Export(bool pdf, ClinicEntry? saved = null)
     {
-        var data = await JS.InvokeAsync<JsonElement>("isisMapping.read");
-        await JS.InvokeVoidAsync("isisUi.printDocument", "Mapa facial", $"{State.Name("Patients", patientId)}\n{product} · Lote {lot}\n{notes}\nTotal registrado {data.GetProperty("total")}", data.GetProperty("image").GetString(), "");
+        error = "";
+        try
+        {
+            await JS.InvokeVoidAsync("isisMapping.download", pdf, saved?["image"], State.Name("Patients", patientId),
+                saved?["product"] ?? product, saved?["lot"] ?? lot, saved?["notes"] ?? notes, saved?["total"], State.ClinicName);
+        }
+        catch (JSException) { error = "Falha ao gerar o arquivo. Confira se o mapa está visível e tente novamente."; }
     }
 }

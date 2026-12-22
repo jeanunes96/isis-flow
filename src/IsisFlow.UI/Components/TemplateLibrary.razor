@@ -10,6 +10,10 @@
             <button class="primary" aria-label="@(Anamnesis ? "Novo template de anamnese" : "Novo template digital")" @onclick="New"><DocumentIcon Name="plus" />@(Anamnesis ? "Nova anamnese" : "Criar modelo")</button>
         </div>
     </div>
+    <div class="library-intro">
+        <div><h3>@Featured["name"]</h3><p>Modelo da clínica · Revise, personalize e aprove antes de preencher.</p></div>
+        <button class="primary" @onclick="OpenFeatured">@(Current is null ? "Personalizar modelo da clínica" : "Editar modelo da clínica")</button>
+    </div>
     <div class="template-search-row" role="search" aria-label="Filtrar modelos">
         <label class="template-search">Buscar modelo<input type="search" placeholder="Nome ou descrição" @bind="query" @bind:event="oninput" /></label>
         <label>Filtrar por tipo<select @bind="libraryCategory"><option value="">Todos os tipos</option>@foreach (var category in Categories){<option>@category</option>}</select></label>
@@ -57,13 +61,17 @@
             </div>
         }
         <label><span class="sr-only">Buscar no catálogo</span><input type="search" placeholder="Buscar modelo pronto…" @bind="catalogQuery" @bind:event="oninput" /></label>
+        @if (Featured["name"].Contains(catalogQuery.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        {
+            <button @onclick="OpenFeatured">@Featured["name"] · Editar modelo</button>
+        }
         <section class="template-card-grid" aria-label="Catálogo de modelos prontos">
             @foreach (var template in Catalog.Where(row => (Anamnesis || row["category"] == catalogCategory) && row["name"].Contains(catalogQuery.Trim(), StringComparison.CurrentCultureIgnoreCase)))
             {
                 <button class="catalog-card" @onclick="() => Choose(template)"><span class="template-icon"><DocumentIcon Name="@Icon(template)" /></span><span><strong>@template["name"]</strong><span class="catalog-description">@template["description"]</span>@if (Anamnesis){<small>@DocumentContent.ParseQuestions(template["questions"]).Count perguntas</small>}<span class="catalog-use">Usar este modelo <span aria-hidden="true">→</span></span></span></button>
             }
         </section>
-        @if(!Catalog.Any(row => (Anamnesis || row["category"] == catalogCategory) && row["name"].Contains(catalogQuery.Trim(), StringComparison.CurrentCultureIgnoreCase)))
+        @if(!Featured["name"].Contains(catalogQuery.Trim(), StringComparison.CurrentCultureIgnoreCase) && !Catalog.Any(row => (Anamnesis || row["category"] == catalogCategory) && row["name"].Contains(catalogQuery.Trim(), StringComparison.CurrentCultureIgnoreCase)))
         { <div class="catalog-empty"><DocumentIcon Name="search" /><p>Nenhum modelo encontrado nesta categoria.</p><button @onclick='() => catalogQuery = ""'>Limpar busca</button></div> }
         <div class="catalog-footer"><button @onclick="() => showCatalog = false">Cancelar</button></div>
     </section></div>
@@ -82,7 +90,19 @@
     private bool showCatalog;
     private List<ClinicEntry> Catalog = [];
     private string[] Categories => Catalog.Select(row => row["category"]).Concat(Entries.Select(row => row["category"])).Where(value => value != "").Distinct().ToArray();
-    protected override void OnInitialized() => Catalog = (Anamnesis ? StandardTemplates.AnamnesisCatalog() : StandardTemplates.DocumentCatalog()).ToList();
+    protected override void OnInitialized()
+    {
+        Featured = StandardTemplates.Vitalite(Anamnesis);
+        Featured["origin"] = "vitalite";
+        Catalog = (Anamnesis ? StandardTemplates.AnamnesisCatalog() : StandardTemplates.DocumentCatalog()).ToList();
+    }
+    private ClinicEntry Featured = default!;
+    private ClinicEntry? Current => Entries.FirstOrDefault(row => row["origin"] == "vitalite" && row["status"] != "Versão anterior");
+    private Task OpenFeatured()
+    {
+        showCatalog = false;
+        return Current is { } saved ? Edit.InvokeAsync(saved) : StartDraft.InvokeAsync(Featured);
+    }
     private void OpenCatalog() { catalogQuery = ""; showCatalog = true; }
     private void CatalogKey(KeyboardEventArgs e) { if (e.Key == "Escape") showCatalog = false; }
     private async Task Choose(ClinicEntry template) { showCatalog = false; await StartDraft.InvokeAsync(template); }

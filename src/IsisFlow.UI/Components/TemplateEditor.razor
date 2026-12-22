@@ -40,7 +40,7 @@ else
                                 <label>Pergunta @(position + 1)<input @bind="question.Label" @bind:event="oninput" @bind:after="UpdateQuestions" placeholder="Digite o título da pergunta" /></label>
                                 <label>Tipo de resposta<select @bind="question.Type" @bind:after="UpdateQuestions">@foreach(var type in DocumentContent.QuestionTypes){<option value="@type.Key">@type.Value</option>}</select></label>
                                 <label>Texto de apoio<textarea rows="2" @bind="question.Help" @bind:event="oninput" @bind:after="UpdateQuestions" placeholder="Orientação para quem vai responder"></textarea></label>
-                                @if(question.Type == "choice"){<label>Opções de resposta, uma por linha<textarea rows="4" @bind="question.Options" @bind:event="oninput" @bind:after="UpdateQuestions"></textarea></label>}
+                                @if((question.Type is "choice" or "multi")){<label>Opções de resposta, uma por linha<textarea rows="4" @bind="question.Options" @bind:event="oninput" @bind:after="UpdateQuestions"></textarea></label>}
                                 @if(question.Type != "info"){<label class="inline-checkbox"><input type="checkbox" @bind="question.Required" @bind:after="UpdateQuestions" />Resposta obrigatória</label>}
                                 <div class="actions"><button @onclick="() => DuplicateQuestion(question)">Duplicar pergunta</button><button class="danger" @onclick="() => pendingRemoval = question.Id">Remover pergunta</button><button class="primary" @onclick="() => selectedId = null">Concluir edição da pergunta</button></div>
                                 @if(pendingRemoval == question.Id){<div class="template-review-note"><p>Remover esta pergunta do rascunho?</p><div class="actions"><button @onclick="() => pendingRemoval = null">Manter pergunta</button><button class="danger" @onclick="() => RemoveQuestion(question)">Confirmar remoção</button></div></div>}
@@ -81,7 +81,7 @@ else
     protected override void OnInitialized() => Questions = DocumentContent.ParseQuestions(Entry["questions"]).Select(question => new QuestionDraft(question)).ToList();
     private List<AnamnesisQuestion> SerializedQuestions => Questions.Where(question => !string.IsNullOrWhiteSpace(question.Label))
         .Select(question => new AnamnesisQuestion(question.Id, question.Label.Trim(), question.Type == "boolean", question.Help.Trim(),
-            question.Type != "info" && question.Required, question.Type, question.Type == "choice" ? question.Options.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToArray() : null)).ToList();
+            question.Type != "info" && question.Required, question.Type, (question.Type is "choice" or "multi") ? question.Options.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToArray() : null)).ToList();
     private void AddQuestion()
     {
         var question = new QuestionDraft(new(Guid.NewGuid().ToString(), "", false));

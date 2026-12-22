@@ -71,6 +71,9 @@ try {
     await nav('Procedimentos'); await button('Novo procedimento').click();
     await fill('Nome', 'Procedimento Fictício');
     await fill('Duração em minutos', '30'); await fill('Preço padrão', '200'); await save();
+    await button('Novo procedimento').click();
+    await fill('Nome', 'Complemento Fictício');
+    await fill('Duração em minutos', '15'); await fill('Preço padrão', '50'); await save();
     await nav('Agenda'); await button('Novo agendamento').click();
     await select('Paciente', 'Paciente Clínica Fictícia'); await select('Procedimento', 'Procedimento Fictício');
     await fill('Data e horário', '2026-12-15T10:00'); await fill('Duração em minutos', '30'); await fill('Valor previsto', '200'); await save();
@@ -134,6 +137,12 @@ try {
     const total = dialog().locator('.quote-summary dt').filter({ hasText: /^Total$/ }).locator('+ dd');
     await total.filter({hasText:/370,00/}).waitFor();
     assert.match(await total.innerText(), /370,00/);
+    await dialog().getByText('Selecionar vários procedimentos',{exact:true}).click();
+    await dialog().getByRole('checkbox',{name:/Procedimento Fictício/}).check();
+    await dialog().getByRole('checkbox',{name:/Complemento Fictício/}).check();
+    await button('Incluir selecionados (2)').click();
+    assert.equal(await dialog().locator('.quote-line').count(),3);
+    assert.match(await total.innerText(), /620,00/);
     const quoteDownload = page.waitForEvent('download');
     await dialog().getByRole('button', { name: 'Imprimir / salvar PDF', exact: true }).click();
     assert.equal((await quoteDownload).suggestedFilename(), 'isis-flow-orcamento.pdf');
@@ -221,7 +230,9 @@ try {
 
     await nav('Fotografias'); await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente Clínica Fictícia' });
     const image = await page.screenshot({ clip: { x: 0, y: 0, width: 64, height: 64 } });
-    await page.getByLabel('Importar da galeria', { exact: false }).setInputFiles({ name: 'imagem-ficticia.png', mimeType: 'image/png', buffer: image });
+    await page.getByLabel('Importar da galeria', { exact: false }).setInputFiles(['primeira','segunda'].map(name=>({name:name+'.png',mimeType:'image/png',buffer:image})));
+    await page.getByText('2 fotos criptografadas e salvas neste dispositivo.', {exact:true}).waitFor();
+    assert.equal(await page.locator('.clinical-gallery .photo-open').count(),2);
     await page.getByRole('heading', { name: 'Histórico de fotografias' }).waitFor();
     await page.getByLabel('Classificação').selectOption('Depois');
     await page.getByLabel('Importar da galeria', { exact: false }).setInputFiles({ name: 'depois-ficticia.png', mimeType: 'image/png', buffer: image });
@@ -235,7 +246,21 @@ try {
     await page.locator('#mapping-editor').click({ position: { x: 200, y: 150 } });
     await button('Salvar mapa').click();
     await page.getByRole('status').filter({ hasText: 'Mapa salvo' }).waitFor();
-    passed.push('Antes e depois montado automaticamente e fotografia usada no mapa facial');
+    const drawing = await page.evaluate(() => window.isisMapping.read().geometry);
+    assert.equal(drawing.length,1);
+    for (const [label,ext] of [['Exportar PNG','png'],['Imprimir / salvar PDF','pdf']]) {
+      const pending = page.waitForEvent('download');
+      await button(label).click();
+      const file=await pending;
+      assert.equal(file.suggestedFilename(),'isis-mapa-facial.'+ext);
+      assert.equal(await file.failure(),null);
+    }
+    await nav('Fotografias');
+    await page.getByLabel('Paciente',{exact:true}).selectOption({label:'Paciente Clínica Fictícia'});
+    await button('Marcar no mapa facial').first().click();
+    await page.locator('#mapping-editor').waitFor({state:'visible'});
+    assert.ok(await page.getByLabel('Fundo do mapa').inputValue());
+    passed.push('Lote de fotos, marcação sobre foto, downloads PNG e PDF e atalho da galeria');
 
     assert.deepEqual(errors, []); assert.deepEqual(external, []);
     await page.screenshot({ path: `TestResults/browser/clinical-${suffix}.png`, fullPage: true });

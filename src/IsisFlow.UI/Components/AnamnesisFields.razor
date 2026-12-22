@@ -12,7 +12,7 @@
             {
                 <div class="answer-choices" role="group" aria-label="@question.Label">
                 @foreach(var choice in choices)
-                { <button type="button" aria-pressed="@((Answers.GetValueOrDefault(question.Id) == choice).ToString().ToLowerInvariant())" @onclick="() => Change(question.Id, choice)">@choice</button> }
+                { <button type="button" aria-pressed="@((Selected(question, choice)).ToString().ToLowerInvariant())" @onclick="() => Toggle(question, choice)">@choice</button> }
                 </div>
             }
             else if(question.Type is "date" or "number")
@@ -31,5 +31,14 @@
     [Parameter, EditorRequired] public IReadOnlyList<AnamnesisQuestion> Questions { get; set; } = [];
     [Parameter, EditorRequired] public Dictionary<string, string> Answers { get; set; } = new();
     [Parameter, EditorRequired] public Dictionary<string, string> Details { get; set; } = new();
+    private bool Selected(AnamnesisQuestion question, string choice) =>
+        Answers.GetValueOrDefault(question.Id, "").Split('\n').Contains(choice);
+    private void Toggle(AnamnesisQuestion question, string choice)
+    {
+        if (question.Type != "multi") { Change(question.Id, choice); return; }
+        var selected = DocumentContent.Choices(question).Where(option =>
+            option == choice ? !Selected(question, option) : Selected(question, option));
+        Change(question.Id, string.Join("\n", selected));
+    }
     private void Change(string id, string value) { Answers[id] = value; if(value != "Sim") Details[id] = ""; }
 }

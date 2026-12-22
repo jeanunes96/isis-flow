@@ -65,6 +65,23 @@ public sealed class ClinicState(IJSRuntime js)
         await SaveAsync("Appointments", cancelled);
     }
 
+    public async Task SavePhotosAsync(IReadOnlyList<ClinicEntry> photos)
+    {
+        if (photos.Count is < 1 or > 10) throw new DomainException("Selecione de 1 a 10 fotos.");
+        var changes = new List<VaultMutation>();
+        foreach (var photo in photos)
+        {
+            Validate("Photos", photo);
+            var audit = new ClinicEntry();
+            audit["name"] = "Photos"; audit["recordId"] = photo.Id; audit["action"] = "Salvar";
+            changes.Add(new("Photos", photo.Id, photo));
+            changes.Add(new("AuditEvents", audit.Id, audit));
+        }
+        await Vault.CommitAsync(changes);
+        if (Data.TryGetValue("Photos", out var rows))
+            rows.AddRange(photos.Where(photo => rows.All(existing => existing.Id != photo.Id)));
+    }
+
     public async Task SaveAsync(string store, ClinicEntry entry)
     {
         Validate(store, entry);
@@ -92,7 +109,7 @@ public sealed class ClinicState(IJSRuntime js)
         if (store == "AnamnesisTemplates" && entry["questions"] != "")
         {
             var questions = DocumentContent.ParseQuestions(entry["questions"]);
-            if (questions.Any(question => question.Type == "choice" && (question.Options is null || question.Options.Length < 2)))
+            if (questions.Any(question => (question.Type is "choice" or "multi") && (question.Options is null || question.Options.Length < 2)))
                 throw new DomainException("Adicione pelo menos duas opções em cada pergunta de múltipla escolha.");
         }
         if (store == "ConsentTemplates" && entry["status"] == "Aprovado" && RichDocument.Text(entry["body"]).Contains("[preencher]", StringComparison.OrdinalIgnoreCase))

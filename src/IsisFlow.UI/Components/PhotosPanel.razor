@@ -43,7 +43,7 @@
         </dialog>
         <button @onclick="Camera" disabled="@(busy || patientId.Length==0)">Câmera com guia de enquadramento</button>
         <div class="clinical-file-options">
-            <label>Importar da galeria (JPEG ou PNG, até 12 MB)<InputFile OnChange="Import" accept="image/jpeg,image/png" disabled="@busy" /></label>
+            <label>Importar da galeria (até 10 fotos JPEG ou PNG, 12 MB cada)<InputFile multiple OnChange="Import" accept="image/jpeg,image/png" disabled="@busy" /></label>
             <label>Capturar com a câmera<InputFile OnChange="Import" accept="image/jpeg,image/png" capture="environment" disabled="@busy" /></label>
         </div>
         <p role="alert" class="error clinical-feedback">@error</p>
@@ -127,6 +127,10 @@
                         <figcaption>
                             <strong>@Caption(photo)</strong>
                             @if (photo["notes"] != "") { <p>@photo["notes"]</p> }
+                            @if (MarkPhoto.HasDelegate && photo["image"] != "")
+                            {
+                                <button disabled="@busy" @onclick="() => MarkPhoto.InvokeAsync(photo)">Marcar no mapa facial</button>
+                            }
                             <button class="subtle" disabled="@busy" @onclick="() => Delete(photo)">Excluir fotografia</button>
                         </figcaption>
                     </figure>
@@ -155,6 +159,7 @@
 }
 
 @code {
+    [Parameter] public EventCallback<ClinicEntry> MarkPhoto { get; set; }
     [Parameter] public string PatientId { get; set; } = "";
     [Parameter] public string AppointmentId { get; set; } = "";
     private string patientId = "", appointmentId = "", kind = "Antes", notes = "", beforeId = "", afterId = "";
@@ -232,19 +237,38 @@
         try
         {
             if (targetPatient == "") throw new InvalidOperationException("Selecione o paciente antes de importar.");
-            if (args.File.ContentType is not "image/jpeg" and not "image/png") throw new InvalidOperationException("Selecione uma fotografia JPEG ou PNG.");
-            using var memory = new MemoryStream();
-            await args.File.OpenReadStream(12 * 1024 * 1024).CopyToAsync(memory);
-            var source = $"data:{args.File.ContentType};base64,{Convert.ToBase64String(memory.ToArray())}";
-            var image = await JS.InvokeAsync<string>("isisPhotos.compress", source, quality, maximumDimension);
-            var photo = new ClinicEntry();
-            photo["patient"] = targetPatient; photo["appointment"] = targetAppointment; photo["kind"] = targetKind;
-            photo["date"] = targetDate.ToString("yyyy-MM-dd"); photo["region"] = targetRegion; photo["notes"] = targetNotes; photo["image"] = image;
-            await State.SaveAsync("Photos", photo);
+            if (args.FileCount is < 1 or > 10) throw new InvalidOperationException("Selecione de 1 a 10 fotos por vez.");
+            var files = args.GetMultipleFiles(10);
+            const int limit = 12 * 1024 * 1024;
+            if (files.Any(file => file.ContentType is not "image/jpeg" and not "image/png" || file.Size is <= 0 or > limit))
+                throw new InvalidOperationException("Selecione apenas JPEG ou PNG de até 12 MB por foto.");
+            var batch = new List<ClinicEntry>();
+            var compression = quality;
+            var dimension = maximumDimension;
+            foreach (var file in files)
+            {
+                message = $"Preparando foto {batch.Count + 1} de {files.Count}…";
+                StateHasChanged();
+                using var memory = new MemoryStream();
+                await using var stream = file.OpenReadStream(limit);
+                await stream.CopyToAsync(memory);
+                var source = $"data:{file.ContentType};base64,{Convert.ToBase64String(memory.GetBuffer(), 0, (int)memory.Length)}";
+                var image = await JS.InvokeAsync<string>("isisPhotos.compress", source, compression, dimension);
+                var photo = new ClinicEntry();
+                photo["patient"] = targetPatient; photo["appointment"] = targetAppointment; photo["kind"] = targetKind;
+                photo["date"] = targetDate.ToString("yyyy-MM-dd"); photo["region"] = targetRegion; photo["notes"] = targetNotes; photo["image"] = image;
+                batch.Add(photo);
+            }
+            await State.SavePhotosAsync(batch);
+            regionQuery = "";
             SelectPair();
-            message = "Fotografia criptografada e salva neste dispositivo.";
+            message = batch.Count == 1 ? "Fotografia criptografada e salva neste dispositivo." : $"{batch.Count} fotos criptografadas e salvas neste dispositivo.";
         }
-        catch (Exception exception) { error = exception.Message; }
+        catch (Exception exception)
+        {
+            message = "";
+            error = exception is InvalidOperationException ? exception.Message : "Não foi possível concluir a importação. Confira os arquivos e o espaço disponível.";
+        }
         finally { busy = false; }
     }
 }
