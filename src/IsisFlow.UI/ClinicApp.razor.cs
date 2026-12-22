@@ -450,7 +450,7 @@ public partial class ClinicApp
     private Task RestoreBackup() => Run(async () => { await State.Vault.RestoreBackupAsync(backupJson, backupPassword, restoreConfirmation); await VaultLocked(); exists = true; });
     private void PrepareDocument(ClinicEntry template)
     {
-        if (template["status"] != "Aprovado")
+        if (template["status"] != "Aprovado" && !StandardTemplates.IsFacialIntake(template))
         {
             error = "O modelo precisa ser revisado e aprovado pela profissional.";
             return;

@@ -31,13 +31,17 @@
             <section class="history-item">
                 <h3>@(selected == "SignedDocuments" ? "Gerar documento" : "Preencher anamnese")</h3>
                 <div class="actions">
+                    @if (selected == "AnamnesisResponses" && Patient["status"] != "Arquivado")
+                    {
+                        <button class="primary" @onclick="() => UseTemplate.InvokeAsync(StandardTemplates.FacialIntake())">Preencher e assinar anamnese facial</button>
+                    }
                     @foreach (var template in State.Rows(selected == "SignedDocuments" ? "ConsentTemplates" : "AnamnesisTemplates")
                         .Where(row => row["status"] == "Aprovado").OrderBy(row => row["name"]))
                     {
                         <button @onclick="() => UseTemplate.InvokeAsync(template)">@template["name"]</button>
                     }
                 </div>
-                @if (!State.Rows(selected == "SignedDocuments" ? "ConsentTemplates" : "AnamnesisTemplates").Any(row => row["status"] == "Aprovado"))
+                @if (selected == "SignedDocuments" && !State.Rows("ConsentTemplates").Any(row => row["status"] == "Aprovado"))
                 {
                     <p class="muted">Aprove um modelo na biblioteca de documentos para usá-lo aqui.</p>
                 }

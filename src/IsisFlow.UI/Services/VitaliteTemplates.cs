@@ -2,6 +2,16 @@ namespace IsisFlow.UI.Services;
 
 public static partial class StandardTemplates
 {
+    public static ClinicEntry FacialIntake()
+    {
+        var form = Vitalite(true);
+        form["origin"] = "isis-facial-intake";
+        return form;
+    }
+
+    public static bool IsFacialIntake(ClinicEntry form) =>
+        form["origin"] == "isis-facial-intake" && form["questions"] == FacialIntake()["questions"];
+
     public static ClinicEntry Vitalite(bool anamnesis)
     {
         var entry = Draft(anamnesis ? "Anamnese estética facial · ISIS VITALITÉ" : "Consentimento informado · Toxina botulínica tipo A");

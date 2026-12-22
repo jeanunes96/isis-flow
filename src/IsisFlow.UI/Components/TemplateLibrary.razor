@@ -7,12 +7,16 @@
     <div class="template-library-toolbar">
         <div class="actions">
             <button class="catalog-action" aria-label="Modelos prontos" @onclick="OpenCatalog"><DocumentIcon Name="spark" />Modelos prontos</button>
-            <button class="primary" aria-label="@(Anamnesis ? "Novo template de anamnese" : "Novo template digital")" @onclick="New"><DocumentIcon Name="plus" />@(Anamnesis ? "Nova anamnese" : "Criar modelo")</button>
+            <button class="primary" aria-label="@(Anamnesis ? "Novo template de anamnese" : "Novo template digital")" @onclick="New"><DocumentIcon Name="plus" />@(Anamnesis ? "Criar modelo em branco" : "Criar modelo")</button>
         </div>
     </div>
     <div class="library-intro">
-        <div><h3>@Featured["name"]</h3><p>Modelo da clínica · Revise, personalize e aprove antes de preencher.</p></div>
-        <button class="primary" @onclick="OpenFeatured">@(Current is null ? "Personalizar modelo da clínica" : "Editar modelo da clínica")</button>
+        <div><h3>@Featured["name"]</h3><p>@(Anamnesis ? "Ficha original em 12 seções. Selecione a paciente e assine na tela ao final." : "Modelo da clínica · Revise, personalize e aprove antes de preencher.")</p></div>
+        @if (Anamnesis)
+        {
+            <button class="primary" @onclick="() => Fill.InvokeAsync(StandardTemplates.FacialIntake())">Preencher e assinar</button>
+        }
+        <button @onclick="OpenFeatured">@(Current is null ? "Personalizar modelo da clínica" : "Editar modelo da clínica")</button>
     </div>
     <div class="template-search-row" role="search" aria-label="Filtrar modelos">
         <label class="template-search">Buscar modelo<input type="search" placeholder="Nome ou descrição" @bind="query" @bind:event="oninput" /></label>
@@ -24,7 +28,7 @@
     {
         @if(Entries.Count == 0)
         {
-            <div class="template-welcome"><span class="welcome-document-icon"><DocumentIcon Name="edit" /></span><h3>Nenhum modelo cadastrado</h3><p>Escolha um modelo pronto para personalizar ou crie um modelo em branco.</p></div>
+            <div class="template-welcome"><span class="welcome-document-icon"><DocumentIcon Name="edit" /></span><h3>Nenhum modelo personalizado</h3><p>@(Anamnesis ? "Use a ficha original acima ou crie uma versão personalizada." : "Escolha um modelo pronto para personalizar ou crie um modelo em branco.")</p></div>
         }
         else
         { <div class="template-empty"><DocumentIcon Name="search" /><h3>Nenhum resultado com estes filtros</h3><p>Tente outro nome ou veja todos os seus modelos.</p><button @onclick="ClearFilters">Limpar filtros</button></div> }

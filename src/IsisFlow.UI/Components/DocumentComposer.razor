@@ -14,7 +14,7 @@
         {
             <div class="document-participants">
                 <div><label for="document-patient">Paciente</label>
-                    <select id="document-patient" @onchange="e => patientId = e.Value?.ToString() ?? string.Empty">
+                    <select id="document-patient" @onchange="SelectPatient" disabled="@(facial && InitialPatient != "")">
                         <option value="" selected="@(patientId == "")">Selecionar paciente</option>
                         @foreach (var patient in State.Rows("Patients").Where(row => row["status"] != "Arquivado"))
                         {
@@ -24,7 +24,11 @@
                 </div>
                 <label>Profissional responsável<input @bind="professional" /></label>
             </div>
-            @if (IsAnamnesis)
+            @if (facial && patientId == "")
+            {
+                <p>Selecione uma paciente para abrir a ficha facial e completar os dados do cadastro.</p>
+            }
+            else if (IsAnamnesis)
             {
                 <AnamnesisFields Questions="questions" Answers="answers" Details="details" />
             }
@@ -49,6 +53,10 @@
                     <FormattedDocument Text="@resolvedBody" />
                 }
             </article>
+            @if (facial)
+            {
+                <label class="inline-checkbox"><input type="checkbox" @bind="reviewed" />Como profissional, revisei a ficha e aprovo seu uso neste atendimento.</label>
+            }
             <div class="document-signatures">
                 <section class="document-signature">
                     <h3>Assinatura do paciente</h3>
@@ -74,7 +82,7 @@
             else
             {
                 <button @onclick="BackToEditing" disabled="@saving">Editar conteúdo e refazer assinaturas</button>
-                <button class="primary" @onclick="Save" disabled="@saving">@(saving ? "Salvando..." : "Finalizar documento assinado")</button>
+                <button class="primary" @onclick="Save" disabled="@(saving || (facial && !reviewed))">@(saving ? "Salvando..." : "Finalizar documento assinado")</button>
             }
         </div>
     </div>
@@ -86,7 +94,7 @@
     [Parameter] public EventCallback Saved { get; set; }
     [Parameter] public string InitialPatient { get; set; }="";
     private string patientId = "", professional = "Carla Isis", body = "", resolvedBody = "", patientName = "", patientCpf = "", error = "";
-    private bool prepared, initializeSignatures, saving;
+    private bool prepared, initializeSignatures, saving, facial, reviewed;
     private List<AnamnesisQuestion> questions = [];
     private Dictionary<string, string> answers = new(), details = new();
     private bool IsAnamnesis => Template["questions"] != "";
@@ -97,7 +105,35 @@
         patientId = InitialPatient;
         professional = State.Rows("Settings").FirstOrDefault(row => row["professional"] != "")?["professional"] ?? "Carla Isis";
         questions = DocumentContent.ParseQuestions(Template["questions"]);
+        facial = StandardTemplates.IsFacialIntake(Template);
+        ResetAnswers();
+    }
+
+    private void SelectPatient(ChangeEventArgs change)
+    {
+        patientId = change.Value?.ToString() ?? "";
+        if (IsAnamnesis) ResetAnswers();
+    }
+
+    private void ResetAnswers()
+    {
+        reviewed = false;
+        error = "";
         foreach (var question in questions) { answers[question.Id] = ""; details[question.Id] = ""; }
+        if (!facial || State.Rows("Patients").Find(row => row.Id == patientId) is not { } patient) return;
+        var today = ClinicClock.Today;
+        answers["iv2"] = patient["name"];
+        if (DateOnly.TryParse(patient["birth"], out var birth))
+        {
+            answers["iv3"] = birth.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var age = today.Year - birth.Year;
+            if (birth.AddYears(age) > DateOnly.FromDateTime(today)) age--;
+            answers["iv4"] = age.ToString(CultureInfo.InvariantCulture);
+        }
+        answers["iv5"] = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        answers["iv6"] = patient["whatsapp"] != "" ? patient["whatsapp"] : patient["phone"];
+        answers["iv7"] = patient["email"];
+        answers["iv8"] = patient["profession"];
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -119,8 +155,17 @@
         error = "";
         var patient = State.Rows("Patients").SingleOrDefault(row => row.Id == patientId);
         if (patient is null || patient["status"] == "Arquivado" || string.IsNullOrWhiteSpace(professional)) { error = "Selecione um paciente ativo e identifique a profissional."; return; }
-        if (Template["status"] != "Aprovado") { error = "O modelo deve ser aprovado pela profissional."; return; }
-        if (IsAnamnesis && questions.Any(question => !DocumentContent.ValidAnswer(question, answers.GetValueOrDefault(question.Id, "")))) { error = "Responda às perguntas obrigatórias. Use Não informado quando aplicável."; return; }
+        if (!facial && Template["status"] != "Aprovado") { error = "O modelo deve ser aprovado pela profissional."; return; }
+        if (IsAnamnesis && questions.Find(question => !DocumentContent.ValidAnswer(question, answers.GetValueOrDefault(question.Id, ""))) is { } missing)
+        {
+            error = facial ? $"Responda às perguntas obrigatórias. Confira o campo “{missing.Label}”." : "Responda às perguntas obrigatórias. Use Não informado quando aplicável.";
+            return;
+        }
+        if (facial && (answers["iv100"] != "Sim" || answers["iv102"] != "Sim"))
+        {
+            error = "A assinatura exige a ciência da declaração e do aviso de privacidade na seção 12.";
+            return;
+        }
         patientName = patient["name"]; patientCpf = patient["cpf"];
         var source = IsAnamnesis ? DocumentContent.AnswerText(questions, answers, details) : body;
         var today = ClinicClock.Today;
@@ -138,11 +183,11 @@
         prepared = initializeSignatures = true;
     }
 
-    private void BackToEditing() { prepared = false; resolvedBody = ""; }
+    private void BackToEditing() { reviewed = false; prepared = false; resolvedBody = ""; }
 
     private async Task Save()
     {
-        if (saving) return;
+        if (saving || (facial && !reviewed)) return;
         saving = true; error = "";
         try
         {
@@ -150,11 +195,13 @@
             var professionalSignature = await JS.InvokeAsync<string>("isisUi.signatureData", "professional-document-signature");
             var document = new ClinicEntry();
             var signedAt = DateTimeOffset.UtcNow.ToString("O");
+            var snapshot = Template.Copy();
+            if (facial) snapshot["status"] = "Aprovado para este atendimento";
             var payload = JsonSerializer.Serialize(new
             {
                 format = "ISIS-SIGNED-DOCUMENT-1", id = document.Id, patientId, patientName, patientCpf,
                 professional, title = Template["name"], body = resolvedBody, signedAt,
-                template = Template, answers = IsAnamnesis ? answers : null,
+                template = snapshot, answers = IsAnamnesis ? answers : null,
                 details = IsAnamnesis ? details : null, patientSignature, professionalSignature
             });
             document["patient"] = patientId; document["name"] = Template["name"]; document["body"] = resolvedBody;
