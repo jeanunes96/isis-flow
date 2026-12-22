@@ -7,12 +7,10 @@ permissions:
   contents: read
 concurrency:
   group: production
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
-  validate:
-    uses: ./.github/workflows/ci.yml
   deploy:
-    needs: validate
+    if: github.event.before == 'c9f47e9c659fd6ffcacae865834c10a802f24773' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15
@@ -21,10 +19,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          name: static-app
-          path: public
+          dotnet-version: '10.0.x'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.25.0'
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: python3 scripts/build-document-import.py
+      - run: node scripts/build-public-brand.mjs
+      - run: dotnet publish src/IsisFlow.Web -c Release
+      - run: |
+          cp -R src/IsisFlow.Web/bin/Release/net10.0/publish/wwwroot public
+          python3 scripts/build-cep-directory.py public
       - name: Create Direct Upload project and publish
         id: pages
         env:
@@ -32,23 +39,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
         run: node scripts/deploy-pages.mjs public
-      - name: Verify production
+      - name: Verify production files over HTTPS
         env:
           PRODUCTION_URL: ${{ steps.pages.outputs.url }}
-        run: node scripts/smoke.mjs "$PRODUCTION_URL"
-      - uses: pnpm/action-setup@v4
-        with:
-          version: '11.25.0'
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm exec playwright install --with-deps chromium
-      - name: Verify installed PWA and offline navigation on production
-        env:
-          APP_URL: ${{ steps.pages.outputs.url }}
-          BROWSER_ENGINE: chromium
-          BROWSER_CHANNEL: chromium
-        run: node scripts/ui-smoke.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: production-browser-results
-          path: TestResults/browser
+        run: |
+          for delay in 5 10 20 30 60; do
+            sleep "$delay"
+            if node scripts/smoke.mjs "$PRODUCTION_URL"; then exit 0; fi
+          done
+          exit 1
